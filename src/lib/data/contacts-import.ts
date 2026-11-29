@@ -71,7 +71,10 @@ function splitLine(line: string, sep: string): string[] {
  * ordem. Só "nome"/"name" é obrigatório — as restantes colunas são opcionais.
  * Função pura, testável.
  */
-export function parseContactsCsv(text: string): { rows: ImportRow[]; errors: string[] } {
+export function parseContactsCsv(rawText: string): { rows: ImportRow[]; errors: string[] } {
+  // O Excel (sobretudo no Windows) grava sempre um BOM no início do CSV —
+  // sem isto, a primeira coluna do cabeçalho (ex.: "nome") nunca é reconhecida.
+  const text = rawText.replace(/^﻿/, "");
   const sep = text.includes(";") && !text.includes(",") ? ";" : text.split("\n")[0]?.includes("\t") ? "\t" : ",";
   const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length === 0) return { rows: [], errors: ["Ficheiro vazio."] };

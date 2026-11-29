@@ -79,6 +79,7 @@ export function ContactsManager({ initial }: { initial: Contact[] }) {
   const [open, setOpen] = React.useState(false);
   const [importing, setImporting] = React.useState(false);
   const [importMsg, setImportMsg] = React.useState<string | null>(null);
+  const [importCreated, setImportCreated] = React.useState<Contact[] | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
   async function onImportFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -86,6 +87,7 @@ export function ContactsManager({ initial }: { initial: Contact[] }) {
     e.target.value = "";
     if (!file) return;
     setImportMsg(null);
+    setImportCreated(null);
     setImporting(true);
     try {
       const text = await file.text();
@@ -102,6 +104,7 @@ export function ContactsManager({ initial }: { initial: Contact[] }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error ?? "Não foi possível importar.");
       setList((prev) => [...(data.created as Contact[]), ...prev]);
+      setImportCreated(data.created as Contact[]);
       const parts = [`${data.created.length} criado(s)`];
       if (data.duplicates) parts.push(`${data.duplicates} já existente(s)`);
       if (data.failed) parts.push(`${data.failed} com erro`);
@@ -164,7 +167,23 @@ export function ContactsManager({ initial }: { initial: Contact[] }) {
           <Plus className="size-4" /> Novo contacto
         </Button>
       </div>
-      {importMsg && <p className="mt-2 text-sm text-muted-foreground">{importMsg}</p>}
+      {importing && (
+        <p className="mt-2 flex items-center gap-2 rounded-lg bg-secondary px-3 py-2 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" /> A importar o ficheiro, por favor aguarda…
+        </p>
+      )}
+      {!importing && importMsg && (
+        <div className="mt-2 rounded-lg border bg-card px-3 py-2 text-sm">
+          <p className="font-medium">{importMsg}</p>
+          {importCreated && importCreated.length > 0 && (
+            <ul className="mt-1.5 max-h-40 space-y-0.5 overflow-y-auto text-xs text-muted-foreground">
+              {importCreated.map((c) => (
+                <li key={c.id}>• {c.name}{c.phone ? ` · ${c.phone}` : ""}{c.email ? ` · ${c.email}` : ""}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="mt-3 flex flex-wrap gap-1.5">
         {(["todos", ...Object.keys(CONTACT_TYPE_LABEL)] as (ContactType | "todos")[]).map((t) => (

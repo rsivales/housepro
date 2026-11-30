@@ -4,6 +4,7 @@ import { getSession } from "@/lib/supabase/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { mapContact } from "@/lib/db/repo";
 import type { Contact, ContactType } from "@/lib/data/contacts";
+import { validateBuyerProfile, type BuyerProfile } from "@/lib/matching/profile";
 
 export const maxDuration = 120;
 
@@ -14,6 +15,7 @@ interface ImportRowBody {
   type?: ContactType;
   zone?: string;
   budget?: string;
+  buyerProfile?: Partial<BuyerProfile>;
 }
 
 const MAX_ROWS = 500;
@@ -47,10 +49,18 @@ export async function POST(request: Request) {
   for (const row of rows) {
     const name = (row.name ?? "").trim();
     if (!name) { failed++; continue; }
+    let buyerProfile: BuyerProfile | undefined;
+    if (row.buyerProfile) {
+      try { buyerProfile = validateBuyerProfile(row.buyerProfile); } catch { /* qualificação inválida: ignora, cria o contacto na mesma */ }
+    }
     try {
       const { data, error } = await admin.rpc("save_contact_identity", {
         p_actor: session.agent.id,
-        p_data: { name, phone: row.phone, email: row.email, type: row.type, zone: row.zone, budget: row.budget, source: "importacao" },
+        p_data: {
+          name, phone: row.phone, email: row.email, type: row.type, zone: row.zone, budget: row.budget,
+          source: "importacao",
+          ...(buyerProfile ? { buyerProfile } : {}),
+        },
         p_lead: null,
       });
       if (error || data?.conflict) { duplicates++; continue; }

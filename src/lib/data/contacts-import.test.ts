@@ -40,4 +40,46 @@ describe("parseContactsCsv", () => {
     const { rows } = parseContactsCsv(csv);
     expect(rows).toEqual([{ name: "Ana", phone: "912345678" }]);
   });
+
+  it("recognizes Meta Lead Ads columns (nome_completo, p: phone prefix)", () => {
+    const csv = "nome_completo\tnúmero_de_telefone\te-mail\nAntónio Ruivo\tp:+351918470456\tantonio@x.com";
+    const { rows } = parseContactsCsv(csv);
+    expect(rows).toEqual([{ name: "António Ruivo", phone: "+351918470456", email: "antonio@x.com" }]);
+  });
+
+  it("infers vendedor + timeframe from a seller qualification question", () => {
+    const csv = "nome_completo\tquando_pensa_vender?\nMaria\tdentro_de_3_a_6_meses";
+    const { rows } = parseContactsCsv(csv);
+    expect(rows[0].type).toBe("vendedor");
+    expect(rows[0].buyerProfile?.timeframeMonths).toBe(5);
+    expect(rows[0].buyerProfile?.needs).toContain("Quando pensa vender");
+  });
+
+  it("does not set a timeframe for a vague seller answer", () => {
+    const csv = "nome_completo\tquando_pensa_vender?\nMaria\tsó_quero_saber_quanto_vale";
+    const { rows } = parseContactsCsv(csv);
+    expect(rows[0].buyerProfile?.timeframeMonths).toBeUndefined();
+    expect(rows[0].buyerProfile?.needs).toContain("só_quero_saber_quanto_vale");
+  });
+
+  it("infers comprador + timeframe from a buyer qualification question", () => {
+    const csv = "nome,quando_pensa_comprar\nJoão,até_3_meses";
+    const { rows } = parseContactsCsv(csv);
+    expect(rows[0].type).toBe("comprador");
+    expect(rows[0].buyerProfile?.timeframeMonths).toBe(2);
+  });
+
+  it("parses depends-on-sale, has-home-to-sell and financing qualification columns", () => {
+    const csv = "nome,a_compra_depende_da_venda_da_casa_atual?,tem_casa_para_vender?,situação_de_crédito\nAna,Sim,Não,Crédito aprovado";
+    const { rows } = parseContactsCsv(csv);
+    expect(rows[0].buyerProfile?.dependsOnSale).toBe(true);
+    expect(rows[0].buyerProfile?.hasHomeToSell).toBe(false);
+    expect(rows[0].buyerProfile?.financing).toBe("aprovado");
+  });
+
+  it("keeps the property-type answer as a note instead of discarding it", () => {
+    const csv = "nome,que_tipo_de_imóvel_tem?\nAntónio,moradia";
+    const { rows } = parseContactsCsv(csv);
+    expect(rows[0].buyerProfile?.needs).toContain("moradia");
+  });
 });

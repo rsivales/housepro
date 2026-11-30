@@ -77,6 +77,17 @@ export function ContactsManager({ initial }: { initial: Contact[] }) {
   const [filter, setFilter] = React.useState<ContactType | "todos">("todos");
   const [kpi, setKpi] = React.useState<KpiKey | null>(null);
   const [open, setOpen] = React.useState(false);
+  async function readTextWithEncoding(file: File): Promise<string> {
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    // O exportador de leads do Meta Ads Manager grava em UTF-16 (com BOM),
+    // não UTF-8 — lido como texto normal dá um caracter nulo a seguir a cada
+    // letra e nenhum cabeçalho é reconhecido.
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(buf);
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(buf);
+    return new TextDecoder("utf-8").decode(buf);
+  }
+
   const [importing, setImporting] = React.useState(false);
   const [importMsg, setImportMsg] = React.useState<string | null>(null);
   const [importCreated, setImportCreated] = React.useState<Contact[] | null>(null);
@@ -90,7 +101,7 @@ export function ContactsManager({ initial }: { initial: Contact[] }) {
     setImportCreated(null);
     setImporting(true);
     try {
-      const text = await file.text();
+      const text = await readTextWithEncoding(file);
       const { rows, errors } = parseContactsCsv(text);
       if (rows.length === 0) {
         setImportMsg(errors[0] ?? "Nenhuma linha válida encontrada.");

@@ -15,6 +15,7 @@ import { readCommissionRegime } from "@/lib/db/commission-regime";
 import { DEFAULT_REGIME, regimeForCalculator } from "@/lib/data/commission-regime";
 import { formatEuro } from "@/lib/format";
 import type { AfilhadoNode } from "@/lib/data/afilhados";
+import { CommissionLadderTable } from "@/components/commission/ladder-table";
 
 export const metadata: Metadata = { title: "Comissões" };
 
@@ -77,11 +78,12 @@ export default async function ComissoesPage() {
   const faturacao = dadosReais ? faturacaoReal : DEMO_DATA_ENABLED ? DEMO_FATURACAO : 0;
 
   // Repartição pessoal (com empresa validada, para o exemplo).
+  const hasValidatedCompany = await getAgentCompanyValidated(agent.id);
   const leg = computeLeg({
     legCommission: faturacao,
     priorFaturacao: 0,
     priorAgencyTake: 0,
-    hasValidatedCompany: await getAgentCompanyValidated(agent.id),
+    hasValidatedCompany,
   }, calculatorPlan);
 
   const byGen = Array.from({ length: regime.overrideTiers.length }, (_, i) => {
@@ -135,6 +137,15 @@ export default async function ComissoesPage() {
             <p className="mt-1 font-display text-2xl tabular-nums">{formatEuro(overrideTotal)}</p>
             <p className="text-xs text-primary-foreground/80">{rows.length} afilhados</p>
           </div>
+        </div>
+
+        {/* Patamares de faturação */}
+        <h2 className="mt-8 font-display text-xl">Patamares de comissão da agência</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Regime em vigor, aprovado pela Marca. A tua coluna em destaque é {hasValidatedCompany ? "«Com empresa»" : "«Sem empresa»"}, segundo a validação registada.
+        </p>
+        <div className="mt-3 rounded-2xl border bg-card p-1">
+          <CommissionLadderTable ladder={regime.ladder} highlight={hasValidatedCompany ? "withCompany" : "withoutCompany"} />
         </div>
 
         {/* Por geração */}

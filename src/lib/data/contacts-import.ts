@@ -12,9 +12,15 @@ export interface ImportRow {
 const HEADER_ALIASES: Record<string, keyof ImportRow> = {
   nome: "name",
   name: "name",
+  nome_completo: "name",
+  "full name": "name",
+  full_name: "name",
   telefone: "phone",
   phone: "phone",
   telemovel: "phone",
+  numero_de_telefone: "phone",
+  numero_de_telemovel: "phone",
+  phone_number: "phone",
   email: "email",
   "e-mail": "email",
   tipo: "type",
@@ -22,7 +28,6 @@ const HEADER_ALIASES: Record<string, keyof ImportRow> = {
   zona: "zone",
   zone: "zone",
   orcamento: "budget",
-  "orçamento": "budget",
   budget: "budget",
 };
 
@@ -95,6 +100,9 @@ export function parseContactsCsv(rawText: string): { rows: ImportRow[]; errors: 
       if (field === "type") {
         const t = TYPE_ALIASES[stripAccents(value.toLowerCase())];
         if (t) row.type = t;
+      } else if (field === "phone") {
+        // Exportações do Meta Lead Ads vêm com prefixo "p:" no telefone.
+        row.phone = value.replace(/^p:/i, "");
       } else {
         row[field] = value;
       }

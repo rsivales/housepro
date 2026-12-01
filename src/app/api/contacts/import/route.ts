@@ -43,6 +43,7 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient();
   const created: Contact[] = [];
+  const enriched: Contact[] = [];
   let duplicates = 0;
   let failed = 0;
 
@@ -64,13 +65,36 @@ export async function POST(request: Request) {
         p_lead: null,
       });
       if (error || data?.conflict) { duplicates++; continue; }
-      const contact = mapContact(data.contact);
-      if (data.exists) duplicates++;
-      else created.push(contact);
+      if (data.exists) {
+        duplicates++;
+        // Já existia (reimportação do mesmo ficheiro) — a RPC não altera
+        // fichas existentes; preenche só o que faltar (nunca substitui o que
+        // já estava guardado) para aproveitar a qualificação desta vez.
+        const existing = data.contact as { id: string; type: string; buyer_profile?: Record<string, unknown> };
+        const existingProfile = existing.buyer_profile ?? {};
+        const mergedProfile = buyerProfile ? { ...buyerProfile, ...Object.fromEntries(Object.entries(existingProfile).filter(([, v]) => v != null)) } : null;
+        const profileChanged = mergedProfile && JSON.stringify(mergedProfile) !== JSON.stringify(existingProfile);
+        const typeChanged = row.type && existing.type === "comprador" && row.type !== "comprador";
+        if (profileChanged || typeChanged) {
+          const { data: updated, error: updateError } = await admin
+            .from("contacts")
+            .update({
+              ...(profileChanged ? { buyer_profile: mergedProfile } : {}),
+              ...(typeChanged ? { type: row.type } : {}),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", existing.id)
+            .select("*")
+            .single();
+          if (!updateError && updated) enriched.push(mapContact(updated));
+        }
+        continue;
+      }
+      created.push(mapContact(data.contact));
     } catch {
       failed++;
     }
   }
 
-  return NextResponse.json({ created, duplicates, failed, total: rows.length });
+  return NextResponse.json({ created, enriched, duplicates, failed, total: rows.length });
 }

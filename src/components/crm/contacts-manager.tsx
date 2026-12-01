@@ -114,10 +114,16 @@ export function ContactsManager({ initial }: { initial: Contact[] }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error ?? "Não foi possível importar.");
-      setList((prev) => [...(data.created as Contact[]), ...prev]);
-      setImportCreated(data.created as Contact[]);
+      const enrichedIds = new Set((data.enriched as Contact[] | undefined ?? []).map((c) => c.id));
+      setList((prev) => [
+        ...(data.created as Contact[]),
+        ...prev.map((c) => (data.enriched as Contact[] | undefined ?? []).find((e) => e.id === c.id) ?? c),
+      ]);
+      setImportCreated([...(data.created as Contact[]), ...(data.enriched as Contact[] | undefined ?? [])]);
       const parts = [`${data.created.length} criado(s)`];
-      if (data.duplicates) parts.push(`${data.duplicates} já existente(s)`);
+      if (enrichedIds.size) parts.push(`${enrichedIds.size} atualizado(s) com qualificação nova`);
+      const unchanged = (data.duplicates ?? 0) - enrichedIds.size;
+      if (unchanged > 0) parts.push(`${unchanged} já existente(s) sem alterações`);
       if (data.failed) parts.push(`${data.failed} com erro`);
       setImportMsg(`Importação concluída — ${parts.join(", ")}.`);
     } catch (err) {

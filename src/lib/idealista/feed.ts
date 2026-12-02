@@ -80,7 +80,7 @@ function mapListing(p: Listing, override: Override = {}) {
   if (p.garage != null) features.featuresParkingAvailable = p.garage;
   if (p.elevator != null) features.featuresLiftAvailable = p.elevator;
   if (p.accessible != null) features.featuresHandicapAdaptedAccess = p.accessible;
-  if (["A+","A","B","B-","C","D","E","F","G","exempt","inProcess","unknown"].includes(p.energy)) features.featuresEnergyCertificateRating = p.energy;
+  if (["A+","A","B","B-","C","D","E","F","G","exempt","inProcess","unknown","NC"].includes(p.energy)) features.featuresEnergyCertificateRating = p.energy === "NC" ? "exempt" : p.energy;
   if (p.construction_year) features.featuresBuiltYear = p.construction_year;
  }
  const contact: Record<string,string> = {};

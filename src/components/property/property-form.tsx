@@ -28,6 +28,8 @@ import {
   DOC_KINDS,
   EQUIPAMENTOS,
   ENERGIAS,
+  ORIENTATIONS,
+  changedPropertyFields,
   BUSINESS_TYPES,
   LOCATION_PRIVACY,
   cmiExpiryISO,
@@ -342,6 +344,9 @@ export function PropertyForm({
 }: PropertyFormProps = {}) {
   const isEdit = mode === "edit";
   const [d, setD] = React.useState<ImovelDraft>(() => initial ?? blankImovel("novo"));
+  // Enviar apenas campos alterados evita que um editor aberto com dados antigos
+  // reverta correções feitas entretanto noutro separador ou por outra pessoa.
+  const savedBaseline = React.useRef(draftToPatch(initial ?? blankImovel("novo")));
   /** Lista ordenada de fotografias (remotas já publicadas + novas). A 1.ª é a capa. */
   const [photos, setPhotos] = React.useState<Photo[]>(() => {
     const metaByUrl = new Map(initialPhotoMeta.map((meta) => [meta.url, meta]));
@@ -749,8 +754,10 @@ export function PropertyForm({
       }
 
       if (isEdit && propertyId) {
+        const currentPatch = draftToPatch(d);
+        const changedFields = changedPropertyFields(currentPatch, savedBaseline.current);
         const patchBody: Record<string, unknown> = {
-          ...draftToPatch(d),
+          ...changedFields,
           gallery,
           galleryMeta,
           coverUrl,
@@ -766,8 +773,10 @@ export function PropertyForm({
         });
         const out = await res.json();
         if (res.ok && out.noop) {
+          savedBaseline.current = currentPatch;
           setSavedMsg("noop");
         } else if (res.ok && (out.entry || out.ok)) {
+          savedBaseline.current = currentPatch;
           if (out.entry) setHistory((h) => [out.entry, ...h]);
           // As fotos novas passaram a publicadas: reconstrói a lista pela ordem.
           setPhotos(gallery.map((url, i) => ({
@@ -1186,7 +1195,23 @@ export function PropertyForm({
               <select value={d.energy} onChange={(e) => patch({ energy: e.target.value })} className={box}>
                 {ENERGIAS.map((t) => <option key={t}>{t}</option>)}
               </select>
+              {d.energy === "NC" && <p className="mt-1 text-xs text-muted-foreground">NC — não carece de certificado. Confirme a dispensa aplicável ao imóvel.</p>}
             </Field>
+            <Field label="Tipo de aquecimento">
+              <select value={d.heatingType} onChange={(e) => patch({ heatingType: e.target.value as ImovelDraft["heatingType"] })} className={box}>
+                <option value="">Por indicar</option><option value="individual">Individual</option><option value="central">Central</option><option value="unavailable">Não disponível</option>
+              </select>
+            </Field>
+            <Field label="Estado de conservação">
+              <select value={d.conservation} onChange={(e) => patch({ conservation: e.target.value })} className={box}>
+                <option value="">Por indicar</option><option value="novo">Novo</option><option value="excelente">Excelente</option><option value="bom">Bom</option><option value="a renovar">A renovar</option><option value="para recuperar">Para recuperar</option><option value="ruína">Ruína</option>
+              </select>
+            </Field>
+            <Field label="Andar"><Input value={d.floorLabel} onChange={(e) => patch({ floorLabel: e.target.value })} placeholder="Ex.: R/C, 2.º, último" /></Field>
+            <Field label="Bloco"><Input value={d.blockLabel} onChange={(e) => patch({ blockLabel: e.target.value })} /></Field>
+            <Field label="Lote"><Input value={d.lotLabel} onChange={(e) => patch({ lotLabel: e.target.value })} /></Field>
+            <Field label="Porta / fração"><Input value={d.doorLabel} onChange={(e) => patch({ doorLabel: e.target.value })} placeholder="Ex.: A, Esq." /></Field>
+            <Field label="Nome da urbanização"><Input value={d.urbanizationName} onChange={(e) => patch({ urbanizationName: e.target.value })} /></Field>
             <Field label="Distrito">
               <select
                 value={d.distrito ?? ""}
@@ -1284,6 +1309,22 @@ export function PropertyForm({
                 {label}
               </label>
             ))}
+          </div>
+
+          <div className="mt-5">
+            <p className="mb-2 text-sm font-medium">Orientação</p>
+            <div className="flex flex-wrap gap-3">
+              {ORIENTATIONS.map((side) => <label key={side} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={d.orientation.includes(side)} onChange={(e) => patch({ orientation: e.target.checked ? [...d.orientation,side] : d.orientation.filter((x) => x !== side) })} />{side}</label>)}
+            </div>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {([
+              ["rented", "Está arrendado?"],
+              ["bankOwned", "Imóvel do banco?"],
+              ["wheelchairAccess", "Acesso adaptado a cadeira de rodas?"],
+              ["rampAccess", "Tem rampa de acesso?"],
+            ] as const).map(([field,label]) => <Field key={field} label={label}><select value={d[field] == null ? "" : String(d[field])} onChange={(e) => patch({ [field]: e.target.value === "" ? null : e.target.value === "true" } as Partial<ImovelDraft>)} className={box}><option value="">Por indicar</option><option value="true">Sim</option><option value="false">Não</option></select></Field>)}
+            {d.rented === true && <Field label="Tem inquilino?"><select value={d.hasTenant == null ? "" : String(d.hasTenant)} onChange={(e) => patch({ hasTenant: e.target.value === "" ? null : e.target.value === "true" })} className={box}><option value="">Por indicar</option><option value="true">Sim</option><option value="false">Não</option></select></Field>}
           </div>
 
           {/* Equipamentos */}
@@ -1933,6 +1974,19 @@ function draftToPatch(d: ImovelDraft): Record<string, unknown> {
     postalCode: d.postalCode.trim(),
     district: d.distrito ?? "",
     energy: d.energy,
+    orientation: d.orientation,
+    conservation: d.conservation || null,
+    rented: d.rented,
+    hasTenant: d.rented ? d.hasTenant : null,
+    floorLabel: d.floorLabel.trim() || null,
+    blockLabel: d.blockLabel.trim() || null,
+    lotLabel: d.lotLabel.trim() || null,
+    doorLabel: d.doorLabel.trim() || null,
+    urbanizationName: d.urbanizationName.trim() || null,
+    bankOwned: d.bankOwned,
+    wheelchairAccess: d.wheelchairAccess,
+    rampAccess: d.rampAccess,
+    heatingType: d.heatingType || null,
     commissionType: d.comissaoTipo,
     commissionPct: d.comissao,
     commissionFixed: d.comissaoFixo,

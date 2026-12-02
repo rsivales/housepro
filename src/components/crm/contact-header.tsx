@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Loader2, Mail, MapPin, Pencil, Phone, Wallet, X } from "lucide-react";
+import { Check, Home, Loader2, Mail, MapPin, Pencil, Phone, Wallet, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { CONTACT_TYPE_LABEL, type Contact, type ContactType } from "@/lib/data/contacts";
@@ -68,6 +69,14 @@ export function ContactHeader({ contact, readOnly = false }: { contact: Contact;
           {["comprador","investidor"].includes(contact.type) && <p className="mt-1 text-sm font-medium">{TEMPERATURE_LABEL[buyerTemperature(contact.buyerProfile)]}</p>}
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px]">{CONTACT_TYPE_LABEL[contact.type]}</span>
+            {contact.originPropertyRef && (
+              <Link
+                href={`/app/imovel/${contact.originPropertyId}`}
+                className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/20"
+              >
+                <Home className="size-3" /> {contact.originPropertyRef}
+              </Link>
+            )}
             {contact.phone && (
               <a href={`tel:${contact.phone}`} className="inline-flex items-center gap-1 hover:text-foreground">
                 <Phone className="size-3.5" /> {contact.phone}

@@ -1850,6 +1850,8 @@ export function mapContact(r: Row): Contact {
     address: (r.address as string) ?? undefined,
     birthDate: (r.birth_date as string) ?? undefined,
     authUserId: (r.auth_user_id as string) ?? undefined,
+    originPropertyId: (r.origin_property_id as string) ?? undefined,
+    originPropertyRef: (r.origin_property_ref as string) ?? undefined,
     createdAt: String(r.created_at ?? new Date().toISOString()),
     lastActivityAt: (r.last_activity_at as string) ?? undefined,
   };

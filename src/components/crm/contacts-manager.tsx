@@ -93,6 +93,29 @@ export function ContactsManager({ initial }: { initial: Contact[] }) {
   const [importCreated, setImportCreated] = React.useState<Contact[] | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
+  // Associar o lote todo a um imóvel (ex.: exportação de uma campanha "PI" do
+  // Facebook sobre um imóvel específico) — opcional, preenche zona/tipologia
+  // e fica na cronologia de cada contacto.
+  const [importProperty, setImportProperty] = React.useState<{ id: string; reference: string; title: string } | null>(null);
+  const [propertyQuery, setPropertyQuery] = React.useState("");
+  const [propertyMatches, setPropertyMatches] = React.useState<{ id: string; reference: string; title: string; municipality: string }[]>([]);
+  const [showPropertyMatches, setShowPropertyMatches] = React.useState(false);
+
+  React.useEffect(() => {
+    if (importProperty || propertyQuery.trim().length < 2) {
+      setPropertyMatches([]);
+      return;
+    }
+    const q = propertyQuery.trim();
+    const t = setTimeout(() => {
+      fetch(`/api/properties/search?q=${encodeURIComponent(q)}`)
+        .then((r) => (r.ok ? r.json() : { properties: [] }))
+        .then((d) => setPropertyMatches(d.properties ?? []))
+        .catch(() => setPropertyMatches([]));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [propertyQuery, importProperty]);
+
   async function onImportFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -110,7 +133,7 @@ export function ContactsManager({ initial }: { initial: Contact[] }) {
       const res = await fetch("/api/contacts/import", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ rows }),
+        body: JSON.stringify({ rows, propertyId: importProperty?.id }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error ?? "Não foi possível importar.");
@@ -176,6 +199,38 @@ export function ContactsManager({ initial }: { initial: Contact[] }) {
             className="input pl-9"
           />
         </div>
+        {importProperty ? (
+          <span className="flex items-center gap-1.5 rounded-md border bg-secondary/60 px-2 py-1.5 text-xs font-medium">
+            🏠 Associar a: {importProperty.reference}
+            <button type="button" onClick={() => setImportProperty(null)} className="text-muted-foreground hover:text-foreground" aria-label="Remover imóvel associado">✕</button>
+          </span>
+        ) : (
+          <div className="relative">
+            <input
+              value={propertyQuery}
+              onChange={(e) => setPropertyQuery(e.target.value)}
+              onFocus={() => setShowPropertyMatches(true)}
+              onBlur={() => setTimeout(() => setShowPropertyMatches(false), 150)}
+              placeholder="Associar a um imóvel (opcional)…"
+              className="input h-9 w-56 text-xs"
+              autoComplete="off"
+            />
+            {showPropertyMatches && propertyMatches.length > 0 && (
+              <div className="absolute z-10 mt-1 w-64 overflow-hidden rounded-md border bg-popover shadow-md">
+                {propertyMatches.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onMouseDown={() => { setImportProperty(p); setPropertyQuery(""); setPropertyMatches([]); }}
+                    className="block w-full px-3 py-2 text-left text-xs hover:bg-secondary"
+                  >
+                    <span className="font-medium">{p.reference}</span> · {p.title || p.municipality}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={importing}>
           {importing ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />} Importar CSV/Excel
         </Button>
@@ -184,6 +239,11 @@ export function ContactsManager({ initial }: { initial: Contact[] }) {
           <Plus className="size-4" /> Novo contacto
         </Button>
       </div>
+      {importProperty && (
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          Os contactos importados ficam ligados a {importProperty.reference} — zona e tipologia preenchidas automaticamente quando a linha não as trouxer.
+        </p>
+      )}
       {importing && (
         <p className="mt-2 flex items-center gap-2 rounded-lg bg-secondary px-3 py-2 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" /> A importar o ficheiro, por favor aguarda…

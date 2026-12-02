@@ -34,6 +34,19 @@ const FIELDS: Record<string, string> = {
   municipality: "municipality",
   district: "district",
   energy: "energy",
+  orientation: "orientation",
+  conservation: "conservation",
+  rented: "rented",
+  hasTenant: "has_tenant",
+  floorLabel: "floor_label",
+  blockLabel: "block_label",
+  lotLabel: "lot_label",
+  doorLabel: "door_label",
+  urbanizationName: "urbanization_name",
+  bankOwned: "bank_owned",
+  wheelchairAccess: "wheelchair_access",
+  rampAccess: "ramp_access",
+  heatingType: "heating_type",
   status: "status",
   cpcvAt: "cpcv_at",
   shortDescription: "short_description",
@@ -86,6 +99,7 @@ const NUMERIC = new Set([
 const BOOLEAN = new Set([
   "elevator", "isDevelopment", "priceVisible", "cmiExclusive", "cmiRenewable",
   "hasPlaca", "hasKeys", "offMarket", "licenseEndorsed", "accessible", "garage",
+  "rented", "hasTenant", "bankOwned", "wheelchairAccess", "rampAccess",
 ]);
 
 function fmt(field: string, v: unknown): string {
@@ -114,6 +128,9 @@ export async function POST(request: Request) {
   }
   const id = String(body.id ?? "").trim();
   const patch = body.patch ?? {};
+  if ("energy" in patch && !["A+","A","B","B-","C","D","E","F","G","NC"].includes(String(patch.energy))) return NextResponse.json({error:"Certificado energético inválido."},{status:422});
+  if ("heatingType" in patch && patch.heatingType != null && !["individual","central","unavailable"].includes(String(patch.heatingType))) return NextResponse.json({error:"Tipo de aquecimento inválido."},{status:422});
+  if ("orientation" in patch && (!Array.isArray(patch.orientation) || patch.orientation.some((x:unknown)=>!["Norte","Nordeste","Este","Sudeste","Sul","Sudoeste","Oeste","Noroeste"].includes(String(x))))) return NextResponse.json({error:"Orientação inválida."},{status:422});
   if ("acceptsExchange" in patch && typeof patch.acceptsExchange !== "boolean") return NextResponse.json({error:"Opção de permuta inválida."},{status:422});
   if (!id) return NextResponse.json({ error: "id_missing" }, { status: 400 });
   if ("unitLabel" in patch && (typeof patch.unitLabel!=="string" || patch.unitLabel.length>50)) return NextResponse.json({error:"Código de fração inválido."},{status:400});
@@ -167,10 +184,11 @@ export async function POST(request: Request) {
     if (!(field in patch)) continue;
     let value: unknown = patch[field];
     if (NUMERIC.has(field)) value = value === "" || value == null ? null : Number(value);
-    else if (BOOLEAN.has(field)) value = Boolean(value);
-    else if (field === "cpcvAt") value = value || null;
+    else if (BOOLEAN.has(field)) value = value == null && ["rented","hasTenant","bankOwned","wheelchairAccess","rampAccess"].includes(field) ? null : Boolean(value);
+    else if (field === "cpcvAt" || field === "heatingType") value = value || null;
+    else if (field === "orientation") value = (value as string[]).length ? value : null;
     const before = (current as unknown as Record<string, unknown>)[field];
-    const same = String(before ?? "") === String(value ?? "");
+    const same = JSON.stringify(before ?? null) === JSON.stringify(value ?? null) || (Array.isArray(before) && value == null && before.length === 0);
     if (same) continue;
     changes.push({ field: auditFieldLabel(field), from: fmt(field, before), to: fmt(field, value) });
     dbPatch[col] = value;

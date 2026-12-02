@@ -160,6 +160,19 @@ export interface ImovelDraft {
   lat?: number;
   lng?: number;
   energy: string;
+  orientation: string[];
+  conservation: string;
+  rented: boolean | null;
+  hasTenant: boolean | null;
+  floorLabel: string;
+  blockLabel: string;
+  lotLabel: string;
+  doorLabel: string;
+  urbanizationName: string;
+  bankOwned: boolean | null;
+  wheelchairAccess: boolean | null;
+  rampAccess: boolean | null;
+  heatingType: "" | "individual" | "central" | "unavailable";
   anoConstrucao: string;
   // Características booleanas
   elevador: boolean;
@@ -327,7 +340,14 @@ export const DIVISIONS = [
   "Planta",
   "Outro",
 ];
-export const ENERGIAS = ["A+", "A", "B", "B-", "C", "D", "E", "F"];
+export const ENERGIAS = ["A+", "A", "B", "B-", "C", "D", "E", "F", "G", "NC"];
+export const ORIENTATIONS = ["Norte", "Nordeste", "Este", "Sudeste", "Sul", "Sudoeste", "Oeste", "Noroeste"];
+
+/** Envia apenas alterações reais; uma ficha aberta há mais tempo não pode
+ * sobrescrever campos que outra pessoa já corrigiu entretanto. */
+export function changedPropertyFields(current: Record<string, unknown>, baseline: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(current).filter(([key, value]) => JSON.stringify(baseline[key]) !== JSON.stringify(value)));
+}
 
 export const EQUIPAMENTOS = [
   "Cozinha equipada",
@@ -386,6 +406,19 @@ export function blankImovel(id: string): ImovelDraft {
     streetNumber: "",
     postalCode: "",
     energy: "C",
+    orientation: [],
+    conservation: "",
+    rented: null,
+    hasTenant: null,
+    floorLabel: "",
+    blockLabel: "",
+    lotLabel: "",
+    doorLabel: "",
+    urbanizationName: "",
+    bankOwned: null,
+    wheelchairAccess: null,
+    rampAccess: null,
+    heatingType: "",
     anoConstrucao: "",
     elevador: false,
     rampa: false,
@@ -483,6 +516,19 @@ export function draftFromProperty(p: Property): ImovelDraft {
     lat: p.lat,
     lng: p.lng,
     energy: p.energy ?? "C",
+    orientation: p.orientation ?? [],
+    conservation: p.conservation ?? "",
+    rented: p.rented ?? null,
+    hasTenant: p.hasTenant ?? null,
+    floorLabel: p.floorLabel ?? "",
+    blockLabel: p.blockLabel ?? "",
+    lotLabel: p.lotLabel ?? "",
+    doorLabel: p.doorLabel ?? "",
+    urbanizationName: p.urbanizationName ?? "",
+    bankOwned: p.bankOwned ?? null,
+    wheelchairAccess: p.wheelchairAccess ?? null,
+    rampAccess: p.rampAccess ?? null,
+    heatingType: p.heatingType ?? "",
     anoConstrucao: p.constructionYear ? String(p.constructionYear) : "",
     elevador: Boolean(p.elevator),
     rampa: Boolean(p.accessible),

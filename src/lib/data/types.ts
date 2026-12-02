@@ -22,7 +22,9 @@ export type EnergyRating =
   | "C"
   | "D"
   | "E"
-  | "F";
+  | "F"
+  | "G"
+  | "NC";
 
 /** Comunicado/notícia local publicado pela própria agência (conquistas, etc.). */
 export interface AgencyNewsItem {
@@ -254,6 +256,19 @@ export interface Property {
   elevator?: boolean;
   /** Acessível / com rampa. */
   accessible?: boolean;
+  orientation?: string[];
+  conservation?: string;
+  rented?: boolean;
+  hasTenant?: boolean;
+  floorLabel?: string;
+  blockLabel?: string;
+  lotLabel?: string;
+  doorLabel?: string;
+  urbanizationName?: string;
+  bankOwned?: boolean;
+  wheelchairAccess?: boolean;
+  rampAccess?: boolean;
+  heatingType?: "individual" | "central" | "unavailable";
   /** Vista (ex.: "Mar", "Serra", "Sem vista"). */
   view?: string;
   /** Equipamentos (ex.: "Ar condicionado", "Piscina"). */

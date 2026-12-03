@@ -91,7 +91,10 @@ function mapListing(p: Listing, override: Override = {}) {
  if (phone && /^351\d{9}$/.test(phone)) { contact.contactPrimaryPhonePrefix = "351"; contact.contactPrimaryPhoneNumber = phone.slice(3); }
  return {
   propertyCode: override.propertyCode || p.id,
-  propertyReference: override.reference || p.legacy_reference || p.reference,
+  // A referência antiga é genérica (migração de outro CRM/portal), não prova
+  // qual é a referência do anúncio existente no idealista. Usar a referência
+  // atual, salvo correspondência explicitamente confirmada no override.
+  propertyReference: override.reference || p.reference,
   propertyVisibility:"idealista",
   propertyUrl:`https://housepro.pt/imovel/${encodeURIComponent(p.id)}`,
   propertyAddress:{

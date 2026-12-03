@@ -46,8 +46,10 @@ an ILC-prefixed JSON filename. Confirm the server accepts FTPS, rename and ignor
 `.uploading` files during onboarding. Last transfer time/count and failures are
 visible in Helix; transfer success does not assert vendor publication success.
 
-UUIDs are stable default property codes. Historical references are preferred when
-available. Migration-specific external codes may be configured before first
+UUIDs are stable default property codes. The current Helix reference is used
+by default; a legacy reference from another CRM or portal is not assumed to be
+the idealista reference. A verified idealista reference may be configured as an
+explicit override. Migration-specific external codes may be configured before first
 transfer and become immutable afterwards; changing the account also requires a
 review after first transfer. No automatic inference of missing area/bedrooms is
 performed. Descriptions with explicit language headings are split into supported

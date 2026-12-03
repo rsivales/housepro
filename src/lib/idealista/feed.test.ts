@@ -9,7 +9,11 @@ describe("idealista JSON V6 — official schemas and mass-feed semantics",()=>{
   expect(result.map(d=>d.descriptionLanguage)).toEqual(['portuguese','english','french']);expect(result[0].descriptionText).toBe('Casa portuguesa.');expect(result[1].descriptionText.length).toBeLessThanOrEqual(4000);expect(result[2].descriptionText).toBe('Maison française.');
  });
  it("validates a Portuguese listing against the vendor schemas with real photo URLs",()=>{
-  const feed=buildFeed([p],cfg);expect(feed.schemaErrors).toEqual([]);expect(feed.problems).toEqual([]);expect(feed.payload.customerProperties[0].propertyFeatures.featuresType).toBe("flat");expect(feed.payload.customerProperties[0].propertyImages).toHaveLength(2);expect(feed.payload.customerProperties[0].propertyReference).toBe("OLD-1");
+  const feed=buildFeed([p],cfg);expect(feed.schemaErrors).toEqual([]);expect(feed.problems).toEqual([]);expect(feed.payload.customerProperties[0].propertyFeatures.featuresType).toBe("flat");expect(feed.payload.customerProperties[0].propertyImages).toHaveLength(2);expect(feed.payload.customerProperties[0].propertyReference).toBe("HP0001-01");
+ });
+ it("uses an old idealista reference only when explicitly verified",()=>{
+  const result=buildFeed([p],{...cfg,overrides:{[p.id]:{reference:"OLD-1"}}});
+  expect(result.payload.customerProperties[0].propertyReference).toBe("OLD-1");
  });
  it("maps the Helix NC energy option to the idealista exemption value",()=>{
   const feed=buildFeed([{...p,energy:"NC"}],cfg);

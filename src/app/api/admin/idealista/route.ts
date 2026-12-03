@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/supabase/auth";
 import { isBrandAdmin } from "@/lib/data/roles";
 import { createAdminClient, hasServiceRole } from "@/lib/supabase/admin";
-import { buildFeed, eligible, listingProblems, TEST_CUSTOMER_CODE, type Override } from "@/lib/idealista/feed";
+import { buildFeed, eligible, listingProblems, EXPORT_TYPES, TEST_CUSTOMER_CODE, type Override } from "@/lib/idealista/feed";
 import { ftpConfigured, readConfig, readListings } from "@/lib/idealista/server";
 
 export const dynamic="force-dynamic";
@@ -40,6 +40,7 @@ export async function PUT(request:Request) {
   for(const [id,value] of Object.entries(body.overrides)) {
    if(!ids.has(id) || !value || typeof value!=="object" || Array.isArray(value))return NextResponse.json({error:"Dados do imóvel inválidos."},{status:400});
    const input=value as Override;const out:Override={};
+   if(input.type){if(typeof input.type!=="string" || !EXPORT_TYPES.includes(input.type))return NextResponse.json({error:"Categoria do idealista inválida."},{status:400});out.type=input.type;}
    for(const key of ["reference","propertyCode"] as const)if(input[key]) {if(typeof input[key]!=="string" || input[key]!.length>50)return NextResponse.json({error:"Referência/código demasiado longo."},{status:400});out[key]=input[key]!.trim();}
    for(const key of ["area","bedrooms"] as const)if(input[key]!=null){if(!Number.isInteger(input[key]) || input[key]!<(key==="area"?1:0))return NextResponse.json({error:"Área ou quartos inválidos."},{status:400});out[key]=input[key];}
    if(current.last_hash && (out.propertyCode || id)!==(current.overrides[id]?.propertyCode || id))return NextResponse.json({error:"O código de um imóvel já enviado não pode ser alterado."},{status:409});

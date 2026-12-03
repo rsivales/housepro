@@ -13,10 +13,11 @@ export type Listing = {
  equipment?: string[] | null; amenities?: string[] | null;
  agent?: {name: string; email?: string | null; whatsapp?: string | null; agency_id: string} | null;
 };
-export type Override = { reference?: string; area?: number; bedrooms?: number; propertyCode?: string };
+export type Override = { reference?: string; area?: number; bedrooms?: number; propertyCode?: string; type?: string };
 export type FeedConfig = { customer_code: string; property_ids: string[]; overrides: Record<string, Override>; development_service: boolean };
 export const TEST_CUSTOMER_CODE = "ilc1234567890123456789012345678901234567890";
 const TYPES: Record<string,string> = { Apartamento:"flat", Moradia:"house", Terreno:"land", Loja:"premises", Escritório:"office", Armazém:"premises_industrial", Prédio:"building", Garagem:"garage", Arrecadação:"storage", Quinta:"rustic_quinta" };
+export const EXPORT_TYPES = Object.keys(TYPES);
 const ajv = new Ajv({ strict:false, allErrors:true, schemas });
 addFormats(ajv);
 const validate = ajv.getSchema("https://feeds.idealista.com/v6/schemas/properties/customer.json")!;
@@ -26,8 +27,8 @@ export function validateFeed(payload: unknown): string[] {
 export function eligible(p: Listing) { return p.approval === "aprovado" && p.listing_state === "activo" && !p.off_market && !["reservado","cpcv","vendido","arrendado"].includes(p.status ?? ""); }
 export function listingProblems(p: Listing, override: Override = {}): string[] {
  const errors: string[] = [];
- const type = TYPES[p.type];
- if (!type) errors.push(`Tipo não suportado: ${p.type}`);
+ const type = TYPES[override.type || p.type];
+ if (!type) errors.push(`Tipo não suportado: ${override.type || p.type}`);
  if (!["venda","arrendamento"].includes(p.operation)) errors.push("Operação não suportada");
  if (!Number.isInteger(Number(p.price)) || Number(p.price) < 1) errors.push("Preço obrigatório em euros inteiros");
  const area = type === "land" ? Number(p.land_area || p.area) : Number(override.area ?? p.area);
@@ -68,7 +69,7 @@ export function descriptions(text: string) {
  });
 }
 function mapListing(p: Listing, override: Override = {}) {
- const type = TYPES[p.type];
+ const type = TYPES[override.type || p.type];
  const features: Record<string,unknown> = { featuresType:type };
  if (type === "land") features.featuresAreaPlot = Number(p.land_area || p.area);
  else features.featuresAreaConstructed = Number(override.area ?? p.area);
@@ -132,7 +133,7 @@ export function buildFeed(listings: Listing[], config: FeedConfig) {
   if (p.is_development) {
    const {propertyOperation: _operation, propertyFeatures: _features, ...common} = mapped;
    void _operation; void _features;
-   developments.push({...common,propertyForSale:p.operation === "venda",propertyForRent:p.operation === "arrendamento",propertyFeatures:{featuresType:"promo",featuresNewDevelopmentType:p.type === "Moradia" ? "house" : "new_building",featuresNewDevelopmentName:p.development_name,featuresFinished:p.development_stage === "pronto"},newDevelopmentTypologies:[mapped]});
+   developments.push({...common,propertyForSale:p.operation === "venda",propertyForRent:p.operation === "arrendamento",propertyFeatures:{featuresType:"promo",featuresNewDevelopmentType:(override.type || p.type) === "Moradia" ? "house" : "new_building",featuresNewDevelopmentName:p.development_name,featuresFinished:p.development_stage === "pronto"},newDevelopmentTypologies:[mapped]});
   } else properties.push(mapped);
  }
  const codes = [...properties, ...developments].map(p => String(p.propertyCode));

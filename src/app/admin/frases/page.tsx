@@ -5,7 +5,7 @@ import { ArrowLeft, Quote } from "lucide-react";
 
 import { getSession } from "@/lib/supabase/auth";
 import { getQuotesConfig } from "@/lib/db/repo";
-import { can } from "@/lib/data/permissions";
+import { canAgent } from "@/lib/data/permissions";
 import { QuotesAdmin } from "@/components/admin/quotes-admin";
 
 export const metadata: Metadata = { title: "Frases diárias — administração" };
@@ -18,7 +18,7 @@ export default async function FrasesAdminPage() {
     session.agent.roleKey === "admin" ||
     session.agent.roleKey === "superadmin" ||
     session.agent.role === "admin" ||
-    can(session.agent.roleKey, "manage_permissions");
+    canAgent(session.agent, "manage_permissions");
   if (!isAdmin) redirect("/app");
 
   const extra = await getQuotesConfig();

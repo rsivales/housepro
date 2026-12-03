@@ -1,4 +1,5 @@
-import type { RoleKey } from "./types";
+import type { Agent, RoleKey } from "./types";
+import { agentRoleKeys } from "./roles";
 
 /** Módulo de permissões — quem vê o quê e quem aprova, por hierarquia. */
 
@@ -157,6 +158,13 @@ export const ROLE_CAPS: Record<RoleKey, Record<string, boolean>> = {
 export function can(role: RoleKey | undefined, cap: string): boolean {
   if (!role) return false;
   return Boolean(ROLE_CAPS[role]?.[cap]);
+}
+
+/** Como `can`, mas pela UNIÃO de todos os papéis ativos do perfil (papel
+ *  principal + papéis adicionais) — usar em vez de `can(agent.roleKey, …)`
+ *  sempre que o perfil possa ter mais do que um papel ativo. */
+export function canAgent(agent: Pick<Agent, "roleKey" | "extraRoles">, cap: string): boolean {
+  return agentRoleKeys(agent).some((r) => can(r, cap));
 }
 
 /** Um imóvel precisa de aprovação da administração? (Agentes com AMI próprio

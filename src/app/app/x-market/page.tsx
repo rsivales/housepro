@@ -7,7 +7,7 @@ import { Settings } from "lucide-react";
 
 import { getSession } from "@/lib/supabase/auth";
 import { getWallet, listProducts, listOrders } from "@/lib/db/repo";
-import { can } from "@/lib/data/permissions";
+import { canAgent } from "@/lib/data/permissions";
 import { MarketBoard } from "@/components/xmarket/market-board";
 
 export const metadata: Metadata = { title: "X Market — marketplace e créditos" };
@@ -36,7 +36,7 @@ export default async function XMarketPage() {
           <h1 className="flex items-center gap-2 font-display text-3xl">
             <Store className="size-7 text-primary" /> X Market
           </h1>
-          {(session.demo || can(session.agent.roleKey, "manage_market") || can(session.agent.roleKey, "approve_expenses") || session.agent.role === "admin") && (
+          {(session.demo || canAgent(session.agent, "manage_market") || canAgent(session.agent, "approve_expenses") || session.agent.role === "admin") && (
             <Link href="/app/x-market/admin" className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-sm font-medium shadow-sm transition-colors hover:bg-secondary">
               <Settings className="size-4 text-primary" /> Administração
             </Link>

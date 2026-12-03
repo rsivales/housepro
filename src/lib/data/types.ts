@@ -102,6 +102,10 @@ export interface Agent {
   role: string;
   /** Papel hierárquico para permissões/aprovações. */
   roleKey?: RoleKey;
+  /** Papéis adicionais ativos, além de roleKey (ex.: Super Admin + Diretor de
+   *  agência, para ter acesso de broker sem perder a supervisão global). As
+   *  capacidades/acesso resultam da UNIÃO de todos os papéis ativos. */
+  extraRoles?: RoleKey[];
   /** Consultor com AMI próprio (independente): publica sem aprovação da marca,
    *  assumindo responsabilidade e documentação própria. */
   ownAMI?: boolean;

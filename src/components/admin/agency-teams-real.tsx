@@ -4,17 +4,16 @@ import * as React from "react";
 import { Building2, Crown, Loader2, Pause, Play, Users } from "lucide-react";
 
 import { isCommercialAgent } from "@/lib/data/agent-directory";
-import { ROLE_LABEL } from "@/lib/data/roles";
+import { ASSIGNABLE_ROLES, ROLE_LABEL } from "@/lib/data/roles";
 import type { RoleKey } from "@/lib/data/types";
 
 interface Consultor {
-  id: string; name: string; email?: string | null; role?: string; role_key?: string;
+  id: string; name: string; email?: string | null; role?: string; role_key?: string; extra_roles?: string[] | null;
   agency_id?: string | null; whatsapp?: string | null; active?: boolean;
   sponsor_id?: string | null; code?: number | null; public_title?: string | null;
 }
 interface Agency { id: string; name: string; region?: string }
 
-const ASSIGNABLE: RoleKey[] = ["superadmin", "admin", "diretor", "coordenador", "agente", "agente_ami"];
 // Ordem hierárquica para ler o grupo de cima para baixo, como um organograma.
 const RANK: Record<string, number> = { superadmin: 0, admin: 1, diretor: 2, coordenador: 3, agente_ami: 4, agente: 5 };
 const select = "h-8 rounded-md border border-input bg-transparent px-2 text-xs outline-none focus-visible:ring-[3px]";
@@ -120,8 +119,15 @@ export function AgencyTeamsReal() {
 }
 
 function MemberRow({ m, all, busy, onPatch }: { m: Consultor; all: Consultor[]; busy: boolean; onPatch: (body: Record<string, unknown>) => void }) {
-  const isBroker = m.role_key === "diretor";
+  const extraRoles = m.extra_roles ?? [];
+  const isBroker = m.role_key === "diretor" || extraRoles.includes("diretor");
   const godchildren = all.filter((p) => p.sponsor_id === m.id);
+
+  function toggleExtra(role: RoleKey) {
+    const next = extraRoles.includes(role) ? extraRoles.filter((r) => r !== role) : [...extraRoles, role];
+    onPatch({ extraRoles: next });
+  }
+
   return (
     <li className="rounded-xl border p-2.5">
       <div className="flex flex-wrap items-center gap-2.5">
@@ -139,9 +145,9 @@ function MemberRow({ m, all, busy, onPatch }: { m: Consultor; all: Consultor[]; 
           onChange={(e) => onPatch({ roleKey: e.target.value })}
           disabled={busy}
           className={select}
-          aria-label={`Papel de ${m.name}`}
+          aria-label={`Papel principal de ${m.name}`}
         >
-          {ASSIGNABLE.map((r) => (
+          {ASSIGNABLE_ROLES.map((r) => (
             <option key={r} value={r}>{ROLE_LABEL[r]}</option>
           ))}
         </select>
@@ -153,6 +159,28 @@ function MemberRow({ m, all, busy, onPatch }: { m: Consultor; all: Consultor[]; 
         >
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : m.active === false ? <Play className="size-3.5 text-emerald-600" /> : <Pause className="size-3.5" />}
         </button>
+      </div>
+
+      {/* Papéis adicionais — acumulam com o papel principal (ex.: Super Admin
+          + Diretor de agência, para ter acesso de broker sem perder a
+          supervisão global). As capacidades resultam da união de todos. */}
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t pt-2 text-xs text-muted-foreground">
+        <span className="shrink-0">Papéis adicionais:</span>
+        {ASSIGNABLE_ROLES.filter((r) => r !== (m.role_key ?? "agente")).map((r) => {
+          const active = extraRoles.includes(r);
+          return (
+            <button
+              key={r}
+              type="button"
+              onClick={() => toggleExtra(r)}
+              disabled={busy}
+              aria-pressed={active}
+              className={`rounded-full border px-2 py-0.5 text-[11px] transition-colors disabled:opacity-50 ${active ? "border-primary bg-primary/10 text-primary" : "border-input text-muted-foreground hover:bg-secondary"}`}
+            >
+              {ROLE_LABEL[r]}
+            </button>
+          );
+        })}
       </div>
 
       {/* Rede de padrinhado — quem apadrinhou este consultor, e quem ele apadrinha. */}

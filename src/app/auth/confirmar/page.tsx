@@ -30,7 +30,7 @@ export default function ConfirmarAcessoPage() {
   const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
   const tokenHash = params?.get("token_hash") ?? "";
   const type = params?.get("type") ?? "";
-  const next = safeAuthNext(params?.get("next"));
+  const next = safeAuthNext(params?.get("next") ?? null);
   const backHref = next.startsWith("/cliente") ? "/cliente/entrar" : "/entrar";
 
   async function confirmar() {

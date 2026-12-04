@@ -1,10 +1,14 @@
+import {effectiveTargets,type TargetRow} from "@/lib/goals/model";
 import {createAdminClient} from "@/lib/supabase/admin";
 import type {CommissionCycle} from "@/lib/data/commission-cycle";
 export async function commissionCycles(ids:string[]):Promise<CommissionCycle[]> {
  if(!ids.length)return [];
  const {data,error}=await createAdminClient().rpc("commission_cycle_summaries",{p_agents:ids});
  if(error)throw new Error("Não foi possível calcular os ciclos de comissionamento.");
- return data as CommissionCycle[];
+ const cycles=data as CommissionCycle[];
+ const {data:targets,error:targetError}=await createAdminClient().from("consultant_goal_targets").select("*").in("agent_id",ids);
+ if(targetError)throw new Error("Não foi possível consultar as metas pessoais.");
+ return cycles.map(c=>{const goals=effectiveTargets(c,(targets??[]).find(t=>t.agent_id===c.agentId&&t.cycle_start===c.cycleStart) as TargetRow|undefined);return {...c,baseRevenueGoal:c.annualRevenueGoal,baseListingsGoal:c.annualListingsGoal,annualRevenueGoal:goals.revenue,annualListingsGoal:goals.listings};});
 }
 
 /** Personal net from immutable posted closures in the Lisbon calendar month. */

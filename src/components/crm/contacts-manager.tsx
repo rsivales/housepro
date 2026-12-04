@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Plus, Loader2, Search, ChevronRight, Phone, Mail, Upload } from "lucide-react";
+import { Plus, Loader2, Search, ChevronRight, Phone, Mail, Upload, Home } from "lucide-react";
 
 import { BuyerFields } from "@/components/matching/buyer-fields";
 import { OcrCapture } from "@/components/matching/ocr-capture";
@@ -144,7 +144,7 @@ export function ContactsManager({ initial }: { initial: Contact[] }) {
       ]);
       setImportCreated([...(data.created as Contact[]), ...(data.enriched as Contact[] | undefined ?? [])]);
       const parts = [`${data.created.length} criado(s)`];
-      if (enrichedIds.size) parts.push(`${enrichedIds.size} atualizado(s) com qualificação nova`);
+      if (enrichedIds.size) parts.push(`${enrichedIds.size} atualizado(s)`);
       const unchanged = (data.duplicates ?? 0) - enrichedIds.size;
       if (unchanged > 0) parts.push(`${unchanged} já existente(s) sem alterações`);
       if (data.failed) parts.push(`${data.failed} com erro`);
@@ -305,6 +305,13 @@ export function ContactsManager({ initial }: { initial: Contact[] }) {
                   </div>
                 );
               })()}
+              {c.originPropertyRef && (
+                <div className="mt-0.5">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                    <Home className="size-3" /> {c.originPropertyRef}
+                  </span>
+                </div>
+              )}
               <p className="mt-0.5 flex items-center gap-2 truncate text-xs text-muted-foreground">
                 {c.phone && (<span className="inline-flex items-center gap-1"><Phone className="size-3" />{c.phone}</span>)}
                 {c.email && (<span className="inline-flex items-center gap-1"><Mail className="size-3" />{c.email}</span>)}

@@ -56,6 +56,11 @@ export interface Contact {
    *  contacto — permite ao comprador ver o seu histórico mesmo antes de
    *  qualquer negócio existir. */
   authUserId?: string;
+  /** Imóvel de origem (ex.: importação de leads de uma campanha sobre um
+   *  imóvel específico) — mostrado como etiqueta na lista/ficha, com link
+   *  para o imóvel. */
+  originPropertyId?: string;
+  originPropertyRef?: string;
   /** Consentimento/base legal (RGPD). */
   consent?: { base?: string; at?: string };
   createdAt: string;

@@ -275,22 +275,22 @@ export function MvForm({mode="public",consultantRef,consultant,readOnly=false}:{
         {step === 3 && (
           <fieldset className="space-y-4">
             <legend className="font-display text-lg">{professional?"Enviar relatório ao cliente (opcional)":"Para onde enviamos a sua simulação?"}</legend>
-            <p className="text-sm text-muted-foreground">{professional?"O resultado já está disponível acima. Preencha estes dados apenas se quiser enviar o relatório ao cliente e registar o pedido na sua carteira.":"Enviaremos a estimativa para o e-mail indicado. Um consultor HousePro poderá contactá-lo para ajudar a interpretar a simulação e esclarecer o seu caso."}</p>
+            <p className="text-sm text-muted-foreground">{professional?"O resultado já está disponível acima. Preencha estes dados apenas se quiser enviar o relatório ao cliente e registar o pedido na sua carteira.":"Indique nome, telefone e email para receber a análise. Enviaremos a estimativa para o email indicado. Um consultor HousePro poderá contactá-lo para ajudar a interpretar a simulação e esclarecer o seu caso."}</p>
             <div>
               <label htmlFor="mv-nome" className="text-sm font-medium">Nome</label>
-              <input id="mv-nome" value={d.name ?? ""} onChange={(e) => patch({ name: e.target.value })} autoComplete="name" className={inputCls} style={{ borderColor: errors.name ? "var(--hp-red)" : "var(--border)" }} />
+              <input required id="mv-nome" value={d.name ?? ""} onChange={(e) => patch({ name: e.target.value })} autoComplete="name" className={inputCls} style={{ borderColor: errors.name ? "var(--hp-red)" : "var(--border)" }} />
               <Err msg={errors.name} />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="mv-email" className="text-sm font-medium">E-mail</label>
-                <input id="mv-email" type="email" value={d.email ?? ""} onChange={(e) => patch({ email: e.target.value })} autoComplete="email" className={inputCls} style={{ borderColor: errors.email ? "var(--hp-red)" : "var(--border)" }} />
-                <Err msg={errors.email} />
+                <label htmlFor="mv-tel" className="text-sm font-medium">Telefone</label>
+                <input required inputMode="tel" id="mv-tel" type="tel" value={d.phone ?? ""} onChange={(e) => patch({ phone: e.target.value })} autoComplete="tel" className={inputCls} style={{ borderColor: errors.phone ? "var(--hp-red)" : "var(--border)" }} />
+                <Err msg={errors.phone} />
               </div>
               <div>
-                <label htmlFor="mv-tel" className="text-sm font-medium">Telefone (opcional)</label>
-                <input id="mv-tel" type="tel" value={d.phone ?? ""} onChange={(e) => patch({ phone: e.target.value })} autoComplete="tel" className={inputCls} style={{ borderColor: errors.phone ? "var(--hp-red)" : "var(--border)" }} />
-                <Err msg={errors.phone} />
+                <label htmlFor="mv-email" className="text-sm font-medium">E-mail</label>
+                <input required id="mv-email" type="email" value={d.email ?? ""} onChange={(e) => patch({ email: e.target.value })} autoComplete="email" className={inputCls} style={{ borderColor: errors.email ? "var(--hp-red)" : "var(--border)" }} />
+                <Err msg={errors.email} />
               </div>
             </div>
             {professional&&!readOnly&&<div className="rounded-xl border bg-slate-50 p-4"><p className="font-semibold">Pedir dados fiscais em falta ao cliente</p><p className="mt-1 text-sm text-muted-foreground">A ligação privada expira em 7 dias. Envie-a por email ou copie-a para combinar um telefonema ou consulta presencial.</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={()=>createIntake(false)} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold">Criar ligação privada</button><button type="button" onClick={()=>createIntake(true)} disabled={!d.email} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold disabled:opacity-50">Pedir por email</button><button type="button" onClick={loadIntakes} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold">Ver respostas recebidas</button></div>{intakeUrl&&<div className="mt-2 break-all text-xs"><a href={intakeUrl} className="underline">{intakeUrl}</a> <button type="button" onClick={()=>navigator.clipboard.writeText(intakeUrl)} className="font-bold underline">Copiar</button></div>}{intakeReplies.map(item=><button type="button" key={item.id} onClick={()=>{persist({...d,...item.answers,advanced:true,dataSource:"cliente_ligacao",consentRecorded:true});setStep(2);setPreview(null);}} className="mt-2 block w-full rounded-lg border bg-white p-2 text-left text-sm">Importar respostas de {item.client_name||"cliente"} · {new Date(item.completed_at).toLocaleDateString('pt-PT')}</button>)}{intakeStatus&&<p role="status" className="mt-2 text-xs">{intakeStatus}</p>}</div>}

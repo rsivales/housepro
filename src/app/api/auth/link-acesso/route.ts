@@ -50,11 +50,15 @@ export async function POST(request: Request) {
     options: { redirectTo: `${origin}/auth/callback?next=/app` },
   });
 
-  const link = data?.properties?.action_link;
-  if (error || !link) {
+  const tokenHash = data?.properties?.hashed_token;
+  if (error || !tokenHash) {
     console.error("link-acesso: generateLink falhou", error?.message);
     return GENERIC_OK;
   }
+  // Não usa o action_link do Supabase: confirma só por ser carregado (GET),
+  // o que scanners de email consomem antes do clique real e faz o link
+  // parecer expirado. /auth/confirmar só confirma após clique explícito.
+  const link = `${origin}/auth/confirmar?token_hash=${encodeURIComponent(tokenHash)}&type=magiclink&next=${encodeURIComponent("/app")}`;
 
   const delivery = await emailDeliveryCredentials();
   if (!delivery.enabled || !delivery.apiKey || !delivery.sender) {

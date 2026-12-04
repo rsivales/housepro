@@ -4,9 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowLeft, Lock, Quote, Trophy, Star, TrendingUp, BadgeCheck,
-  Medal, Home, Target, CalendarClock,
+
 } from "lucide-react";
 
+import { GoalsManager } from "@/components/goals/goals-manager";
 import { PrizeEmblem } from "@/components/premios/prize-emblem";
 import { cn } from "@/lib/utils";
 import { formatEuro } from "@/lib/format";
@@ -16,20 +17,8 @@ import {
 } from "@/lib/data/prizes";
 import { readPrizeArt, type PrizeArtMap } from "@/lib/data/prize-art";
 
-// Valores demo (ligam ao acumulador real com o Supabase).
-const DEMO = { faturacao: 72000, angariacao: 12, pontos: 1240, nivel: "Ouro" };
-const metas = [
-  { icon: Home, label: "Angariações (mês)", atual: 3, alvo: 5 },
-  { icon: TrendingUp, label: "Fechos (trimestre)", atual: 2, alvo: 4 },
-  { icon: CalendarClock, label: "Visitas (mês)", atual: 7, alvo: 10 },
-  { icon: Target, label: "Avaliações (mês)", atual: 4, alvo: 6 },
-];
-// Sem acumulador de pontos real ligado ainda — nunca inventar colegas ou
-// pontuações fictícias aqui. Mostra só o próprio consultor; a tabela ganha
-// mais linhas quando houver pontuação real de equipa no Supabase.
-const ranking = [{ nome: "Você", pts: DEMO.pontos, eu: true }];
-
 export default function PremiosPage() {
+  const [totals,setTotals] = React.useState({faturacao:0,angariacao:0});
   const [track, setTrack] = React.useState<PrizeTrack>("faturacao");
   const [art, setArt] = React.useState<PrizeArtMap>({});
   React.useEffect(() => {
@@ -41,7 +30,7 @@ export default function PremiosPage() {
       .catch(() => {});
   }, []);
 
-  const value = track === "faturacao" ? DEMO.faturacao : DEMO.angariacao;
+  const value = track === "faturacao" ? totals.faturacao : totals.angariacao;
   const fmt = (n: number) => (track === "faturacao" ? formatEuro(n) : `${n}`);
 
   const list = prizesFor(track);
@@ -61,37 +50,10 @@ export default function PremiosPage() {
           <Trophy className="size-7 text-gold" /> Objetivos &amp; Prémios
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          As tuas metas, pontos e conquistas — tudo num só lugar.
+          Metas pessoais, desafios da equipa e conquistas com resultados reais.
         </p>
 
-        {/* ── OBJETIVOS DO CICLO ─────────────────────────────── */}
-        <section className="mt-6 grid gap-4 sm:grid-cols-[1fr_11rem]">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {metas.map((m) => {
-              const pct = Math.min(100, Math.round((m.atual / m.alvo) * 100));
-              return (
-                <div key={m.label} className="rounded-2xl border bg-card p-4 shadow-sm">
-                  <p className="flex items-center gap-2 text-sm font-medium">
-                    <m.icon className="size-4 text-primary" /> {m.label}
-                  </p>
-                  <p className="mt-1 font-display text-2xl tabular-nums">
-                    {m.atual}<span className="text-base text-muted-foreground">/{m.alvo}</span>
-                  </p>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary">
-                    <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="flex flex-col justify-center rounded-2xl border bg-secondary/40 p-5 text-center">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Pontos · nível</p>
-            <p className="font-display text-3xl tabular-nums">{DEMO.pontos.toLocaleString("pt-PT")}</p>
-            <p className="mt-0.5 inline-flex items-center justify-center gap-1 text-sm font-medium text-gold">
-              <Medal className="size-4" /> {DEMO.nivel}
-            </p>
-          </div>
-        </section>
+        <GoalsManager onProgress={setTotals}/>
 
         {/* Alternador de trilha */}
         <div className="mt-8 inline-flex rounded-lg border p-1">
@@ -204,21 +166,6 @@ export default function PremiosPage() {
             Ainda sem conquistas neste ciclo. A primeira está quase!
           </p>
         )}
-
-        {/* ── RANKING ────────────────────────────────────────── */}
-        <h2 className="mt-10 font-display text-xl">Ranking da agência</h2>
-        <div className="mt-4 overflow-hidden rounded-2xl border bg-card shadow-sm">
-          {ranking.map((r, i) => (
-            <div key={r.nome} className={cn("flex items-center gap-3 px-4 py-3", i < ranking.length - 1 && "border-b", r.eu && "bg-primary/5")}>
-              <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold", i === 0 ? "bg-gold text-black" : "bg-secondary text-muted-foreground")}>{i + 1}</span>
-              <span className={cn("flex-1 text-sm", r.eu && "font-medium text-primary")}>{r.nome}</span>
-              <span className="font-display tabular-nums">{r.pts.toLocaleString("pt-PT")}</span>
-            </div>
-          ))}
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          A equipa aparece aqui assim que houver pontuação real registada.
-        </p>
 
         <p className="mt-6 rounded-xl border bg-secondary/40 p-4 text-xs text-muted-foreground">
           As artes dos prémios são carregáveis pela marca em{" "}

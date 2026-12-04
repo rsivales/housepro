@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { can } from "@/lib/data/permissions";
+import { canAgent } from "@/lib/data/permissions";
 import type { DailyQuote } from "@/lib/data/quotes";
 
 /**
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     session.agent.roleKey === "admin" ||
     session.agent.roleKey === "superadmin" ||
     session.agent.role === "admin" ||
-    can(session.agent.roleKey, "manage_permissions");
+    canAgent(session.agent, "manage_permissions");
   if (!session.demo && !isAdmin) {
     return NextResponse.json({ error: "Apenas a administração pode gerir frases." }, { status: 403 });
   }

@@ -9,7 +9,18 @@ describe("idealista JSON V6 — official schemas and mass-feed semantics",()=>{
   expect(result.map(d=>d.descriptionLanguage)).toEqual(['portuguese','english','french']);expect(result[0].descriptionText).toBe('Casa portuguesa.');expect(result[1].descriptionText.length).toBeLessThanOrEqual(4000);expect(result[2].descriptionText).toBe('Maison française.');
  });
  it("validates a Portuguese listing against the vendor schemas with real photo URLs",()=>{
-  const feed=buildFeed([p],cfg);expect(feed.schemaErrors).toEqual([]);expect(feed.problems).toEqual([]);expect(feed.payload.customerProperties[0].propertyFeatures.featuresType).toBe("flat");expect(feed.payload.customerProperties[0].propertyImages).toHaveLength(2);expect(feed.payload.customerProperties[0].propertyReference).toBe("OLD-1");
+  const feed=buildFeed([p],cfg);expect(feed.schemaErrors).toEqual([]);expect(feed.problems).toEqual([]);expect(feed.payload.customerProperties[0].propertyFeatures.featuresType).toBe("flat");expect(feed.payload.customerProperties[0].propertyImages).toHaveLength(2);expect(feed.payload.customerProperties[0].propertyReference).toBe("HP0001-01");
+ });
+ it("uses an old idealista reference only when explicitly verified",()=>{
+  const result=buildFeed([p],{...cfg,overrides:{[p.id]:{reference:"OLD-1"}}});
+  expect(result.payload.customerProperties[0].propertyReference).toBe("OLD-1");
+ });
+ it("keeps a mixed-use warehouse internal while exporting its existing home listing",()=>{
+  const mixed={...p,type:"Armazém",reference:"HP4053",area:153,area_util:153,land_area:7280,beds:3,baths:2,typology:"T3"};
+  const result=buildFeed([mixed],{...cfg,overrides:{[p.id]:{type:"Moradia"}}});
+  expect(result.problems).toEqual([]);
+  expect(result.schemaErrors).toEqual([]);
+  expect(result.payload.customerProperties[0].propertyFeatures).toMatchObject({featuresType:"house",featuresAreaConstructed:153,featuresAreaPlot:7280,featuresBedroomNumber:3});
  });
  it("maps the Helix NC energy option to the idealista exemption value",()=>{
   const feed=buildFeed([{...p,energy:"NC"}],cfg);

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getSession } from "@/lib/supabase/auth";
 import { setOrderStatus } from "@/lib/db/repo";
-import { can } from "@/lib/data/permissions";
+import { canAgent } from "@/lib/data/permissions";
 import type { OrderStatus } from "@/lib/data/xmarket";
 
 /**
@@ -14,7 +14,7 @@ const ALLOWED: OrderStatus[] = ["aprovada", "cancelada", "paga", "enviada", "ent
 export async function PATCH(request: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Sessão inválida." }, { status: 401 });
-  const allowed = session.demo || can(session.agent.roleKey, "approve_expenses") || session.agent.role === "admin";
+  const allowed = session.demo || canAgent(session.agent, "approve_expenses") || session.agent.role === "admin";
   if (!allowed) {
     return NextResponse.json({ error: "Sem permissão para aprovar despesas." }, { status: 403 });
   }

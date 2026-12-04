@@ -2,7 +2,7 @@ import { isProfileMediaUrl } from "@/lib/profile-media";
 import { NextResponse } from "next/server";
 
 import { getSession } from "@/lib/supabase/auth";
-import { isStaff, isSuperadmin, ROLE_LABEL } from "@/lib/data/roles";
+import { ASSIGNABLE_ROLES, isStaff, isSuperadmin, ROLE_LABEL } from "@/lib/data/roles";
 import { createAdminClient, hasServiceRole } from "@/lib/supabase/admin";
 import type { RoleKey } from "@/lib/data/types";
 
@@ -78,7 +78,7 @@ export async function GET(request: Request) {
   }
 
   const [{ data: profiles }, { data: agencies }] = await Promise.all([
-    admin.from("profiles").select("id, name, email, role, role_key, agency_id, whatsapp, active, sponsor_id, code, public_title, company_validated, birth_date").order("name"),
+    admin.from("profiles").select("id, name, email, role, role_key, extra_roles, agency_id, whatsapp, active, sponsor_id, code, public_title, company_validated, birth_date").order("name"),
     admin.from("agencies").select("id, name, region").order("name"),
   ]);
   return NextResponse.json({ ok: true, consultores: profiles ?? [], agencies: agencies ?? [] });
@@ -172,12 +172,15 @@ export async function PATCH(request: Request) {
 
   const { data: before } = await admin
     .from("profiles")
-    .select("name, email, whatsapp, agency_id, role_key, active, sponsor_id, public_title, company_validated")
+    .select("name, email, whatsapp, agency_id, role_key, extra_roles, active, sponsor_id, public_title, company_validated")
     .eq("id", id)
     .maybeSingle();
 
   if (("bannerUrl" in b || "photoUrl" in b) && !isSuperadmin(session.agent)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (b.bannerUrl && !isProfileMediaUrl(b.bannerUrl)) return NextResponse.json({ error: "invalid_image_url" }, { status: 422 });
+  if (Array.isArray(b.extraRoles) && !b.extraRoles.every((r) => typeof r === "string" && ASSIGNABLE_ROLES.includes(r as RoleKey))) {
+    return NextResponse.json({ error: "invalid_role" }, { status: 422 });
+  }
   const patch: Record<string, unknown> = {};
   if (typeof b.bannerUrl === "string") patch.banner_url = b.bannerUrl || null;
   if (typeof b.name === "string") patch.name = b.name.trim();
@@ -188,6 +191,10 @@ export async function PATCH(request: Request) {
   if (typeof b.photoUrl === "string") patch.photo_url = b.photoUrl || null;
   if (typeof b.agencyId === "string") patch.agency_id = b.agencyId || null;
   if (typeof b.roleKey === "string") { patch.role_key = b.roleKey; patch.role = toEnumRole(b.roleKey); }
+  if (Array.isArray(b.extraRoles)) {
+    const roleKey = typeof b.roleKey === "string" ? b.roleKey : before?.role_key;
+    patch.extra_roles = [...new Set(b.extraRoles as string[])].filter((r) => r !== roleKey);
+  }
   if (typeof b.active === "boolean") patch.active = b.active;
   if (typeof b.companyValidated === "boolean") patch.company_validated = b.companyValidated;
   if ("sponsorId" in b) {
@@ -215,6 +222,12 @@ export async function PATCH(request: Request) {
   if ("public_title" in patch && patch.public_title !== before?.public_title) changes.push({ field: "Alias público", from: before?.public_title ?? "—", to: String(patch.public_title ?? "—") });
   if ("agency_id" in patch && patch.agency_id !== before?.agency_id) changes.push({ field: "Agência", from: before?.agency_id ?? "—", to: String(patch.agency_id ?? "—") });
   if ("role_key" in patch && patch.role_key !== before?.role_key) changes.push({ field: "Papel", from: roleLabel(before?.role_key), to: roleLabel(String(patch.role_key)) });
+  const rolesLabel = (keys?: string[] | null) => (keys?.length ? keys.map((k) => roleLabel(k)).join(", ") : "—");
+  if ("extra_roles" in patch) {
+    const beforeExtra = (before?.extra_roles as string[] | null) ?? [];
+    const afterExtra = patch.extra_roles as string[];
+    if (beforeExtra.join(",") !== afterExtra.join(",")) changes.push({ field: "Papéis adicionais", from: rolesLabel(beforeExtra), to: rolesLabel(afterExtra) });
+  }
   if ("sponsor_id" in patch && patch.sponsor_id !== before?.sponsor_id) changes.push({ field: "Padrinho", from: before?.sponsor_id ?? "—", to: String(patch.sponsor_id ?? "—") });
   if ("active" in patch && patch.active !== before?.active) changes.push({ field: "Estado", from: before?.active === false ? "Suspenso" : "Ativo", to: patch.active ? "Ativo" : "Suspenso" });
   if ("company_validated" in patch && patch.company_validated !== before?.company_validated) changes.push({ field: "Comissionamento", from: before?.company_validated ? "Com empresa" : "Individual (recibos verdes)", to: patch.company_validated ? "Com empresa" : "Individual (recibos verdes)" });

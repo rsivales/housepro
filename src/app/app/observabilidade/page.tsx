@@ -19,7 +19,7 @@ import { overdueLeads } from "@/lib/meta/automations";
 import { detectUnmappedQuestions } from "@/lib/meta/ingest";
 import { usageLevel } from "@/lib/data/xmarket";
 import { buildHealthSnapshot, worstSeverity, type Severity } from "@/lib/data/observability";
-import { can } from "@/lib/data/permissions";
+import { canAgent } from "@/lib/data/permissions";
 
 export const metadata: Metadata = { title: "Observabilidade Helix" };
 
@@ -33,7 +33,7 @@ export default async function ObservabilidadePage() {
   const session = await getSession();
   if (!session) redirect("/entrar");
   // Reporting/observabilidade é para gestão.
-  if (!session.demo && !can(session.agent.roleKey, "view_reporting")) redirect("/app");
+  if (!session.demo && !canAgent(session.agent, "view_reporting")) redirect("/app");
 
   const [unassigned, allLeads, forms, connection, pendingApprovals, wallet, calls, emails] =
     await Promise.all([

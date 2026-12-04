@@ -80,8 +80,8 @@ export function validateStep(step: number, s: MvSubmission): Record<string, stri
   if (step === 3) {
     if (!s.name?.trim()) e.name = "Indique o seu nome.";
     if (!isValidEmail(s.email)) e.email = "Indique um e-mail válido — a estimativa é enviada por e-mail.";
-    if (s.phone && !isValidPhone(s.phone)) e.phone = "Telefone inválido.";
-    if (!s.consent) e.consent = "É necessário o seu consentimento para tratarmos o pedido e enviar o relatório.";
+    if (typeof s.phone !== "string" || !isValidPhone(s.phone)) e.phone = "Indique um telefone válido para receber a análise e permitir o acompanhamento do pedido.";
+    if (s.consent !== true) e.consent = "É necessário o seu consentimento para tratarmos o pedido e enviar o relatório.";
   }
   if(step===2&&s.advanced){
     if(s.rendimentoColetavel && (num(s.rendimentoColetavel)<0||num(s.rendimentoColetavel)>100000000))e.rendimentoColetavel="Indique um rendimento coletável válido.";
@@ -246,12 +246,32 @@ export function buildEmailReport(s: MvSubmission, r: MaisValiasResult): { subjec
   return { subject: "A sua simulação de mais-valias imobiliárias", text: linhas.join("\n") };
 }
 
+/** Explicit allowlist: full submitted information for the assigned consultant only.
+ * Tax details stay out of generic lead summaries, webhooks and logs. */
+export function buildConsultantEmailReport(s: MvSubmission, r: MaisValiasResult, leadId: string): {subject:string;text:string} {
+ const groups: {title:string;fields:[keyof MvSubmission,string][]}[] = [
+  {title:"DADOS DO CLIENTE",fields:[["name","Nome"],["phone","Telefone"],["email","Email"],["contactPreference","Preferência de contacto"],["bestTime","Melhor horário"]]},
+  {title:"IMÓVEL E AQUISIÇÃO",fields:[["aquisicao","Forma de aquisição"],["valorAquisicao","Valor de aquisição (€)"],["anoAquisicao","Ano de aquisição"],["dataAquisicao","Data de aquisição"],["valorVenda","Valor previsto de venda (€)"],["anoVenda","Ano de venda"],["dataVenda","Data de venda"],["vptRealizacao","VPT de realização (€)"],["quota","Percentagem de propriedade (%)"]]},
+  {title:"DESPESAS",fields:[["imt","IMT (€)"],["selo","Imposto do Selo (€)"],["escritura","Escritura (€)"],["registos","Registos (€)"],["comissao","Comissão de mediação (€)"],["certificado","Certificado energético (€)"],["obras","Obras (€)"],["outras","Outras despesas (€)"],["temComprovativos","Tem comprovativos"]]},
+  {title:"SITUAÇÃO FISCAL",fields:[["residencia","Residência fiscal"],["hpp","Habitação própria e permanente"],["reinvestimento","Pretende reinvestir"],["valorReinvestido","Valor a reinvestir (€)"],["divida","Dívida (€)"],["taxaMarginal","Taxa marginal indicada (fração; -1 = não sabe)"],["advanced","Modo avançado"],["rendimentoColetavel","Rendimento coletável (€)"],["rendimentoConjuge","Rendimento do cônjuge (€)"],["tributacaoConjunta","Tributação conjunta"],["dependentes","Dependentes"],["domicilioFiscal12Meses","Domicílio fiscal há 12 meses"],["reinvestimentoNoPrazo","Reinvestimento no prazo"],["reinvestimentoFundosProprios","Reinvestimento com fundos próprios"],["apoioPublicoRelevante","Apoio público relevante"],["outroGanhoMesmoAno","Outros ganhos ou perdas no mesmo ano"],["situacaoEspecial","Situação especial"]]},
+  {title:"ORIGEM DO PEDIDO",fields:[["pageUrl","Página de origem"],["referrerUrl","Página anterior"],["ref","Referência do consultor"],["language","Idioma"],["dataSource","Forma de recolha"],["consentRecorded","Autorização de recolha registada"],["consent","Consentimento de resposta"],["marketingConsent","Consentimento de marketing"]]},
+ ];
+ const show=(v:unknown)=>typeof v==="boolean"?(v?"Sim":"Não"):typeof v==="string"&&v.trim()?v.trim():"Não indicado";
+ const report=buildEmailReport(s,r);
+ const analysis=report.text.slice(report.text.indexOf("ESTIMATIVA"));
+ return {subject:`Pedido de análise de mais-valias · ${(s.name??"").trim()}`,
+ text:["Novo pedido de análise de mais-valias. Informação submetida pelo cliente para acompanhamento pelo consultor responsável.",
+ ...groups.flatMap(g=>["",g.title,...g.fields.map(([key,label])=>`${label}: ${show(s[key])}`)]),
+ `Campanha (UTM): ${Object.entries(s.utm??{}).filter(([,v])=>typeof v==="string").map(([k,v])=>`${k}=${v}`).join(" · ")||"Não indicada"}`,
+ "",analysis,"",`Abrir pedido no Helix: https://housepro.pt/app/leads/${encodeURIComponent(leadId)}`].join("\n")};
+}
+
 export function renderMvReportEmail(report:{subject:string;text:string},agent?:{name?:string;email?:string;photo?:string;publicTitle?:string}){
   const safe=escapeHtml;
   const paragraphs=report.text.split("\n").map(line=>{
     if(line.startsWith("NOTA IMPORTANTE"))return `<p style="font-size:15px;font-weight:800;color:#A31621;margin:24px 0 8px">${safe(line)}</p>`;
     if(line.startsWith("Esta ferramenta fornece"))return `<p style="font-weight:700;line-height:1.6;color:#27364b">${safe(line)}</p>`;
-    if(["RESUMO DOS DADOS","ESTIMATIVA","NOTAS","METODOLOGIA E FONTES"].includes(line))return `<h2 style="font-size:14px;letter-spacing:1px;color:#0D3B66;border-top:1px solid #e7edf1;padding-top:16px;margin:22px 0 9px">${safe(line)}</h2>`;
+    if(["RESUMO DOS DADOS","DADOS DO CLIENTE","IMÓVEL E AQUISIÇÃO","DESPESAS","SITUAÇÃO FISCAL","ORIGEM DO PEDIDO","ESTIMATIVA","NOTAS","METODOLOGIA E FONTES"].includes(line))return `<h2 style="font-size:14px;letter-spacing:1px;color:#0D3B66;border-top:1px solid #e7edf1;padding-top:16px;margin:22px 0 9px">${safe(line)}</h2>`;
     return line?`<p style="margin:5px 0;line-height:1.6">${safe(line)}</p>`:"";
   }).join("");
   const photo=agent?.photo&&/^https:\/\//.test(agent.photo)?`<img src="${safe(agent.photo)}" alt="Fotografia do consultor" width="68" height="68" style="border-radius:50%;object-fit:cover">`:"";

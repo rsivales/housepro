@@ -5,7 +5,7 @@ import { ArrowLeft, Settings } from "lucide-react";
 
 import { getSession } from "@/lib/supabase/auth";
 import { listProducts, listPendingOrders } from "@/lib/db/repo";
-import { can } from "@/lib/data/permissions";
+import { canAgent } from "@/lib/data/permissions";
 import { MarketAdmin } from "@/components/xmarket/market-admin";
 
 export const metadata: Metadata = { title: "X Market — administração" };
@@ -16,8 +16,8 @@ export default async function XMarketAdminPage() {
   // Só gestão: gerir catálogo ou aprovar despesas.
   const staff =
     session.demo ||
-    can(session.agent.roleKey, "manage_market") ||
-    can(session.agent.roleKey, "approve_expenses") ||
+    canAgent(session.agent, "manage_market") ||
+    canAgent(session.agent, "approve_expenses") ||
     session.agent.role === "admin";
   if (!staff) redirect("/app/x-market");
 

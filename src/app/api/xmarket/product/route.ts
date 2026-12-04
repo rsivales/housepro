@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 
 import { getSession } from "@/lib/supabase/auth";
 import { createProduct, updateProduct } from "@/lib/db/repo";
-import { can } from "@/lib/data/permissions";
+import { canAgent } from "@/lib/data/permissions";
+import type { Agent } from "@/lib/data/types";
 import type { Product } from "@/lib/data/xmarket";
 
 /**
@@ -10,14 +11,14 @@ import type { Product } from "@/lib/data/xmarket";
  *  POST  cria um produto.        (manage_market)
  *  PATCH atualiza preço/stock…   (manage_market)
  */
-function allowed(roleKey: string | undefined, role: string, demo: boolean): boolean {
-  return demo || can(roleKey as never, "manage_market") || role === "admin";
+function allowed(agent: Pick<Agent, "roleKey" | "extraRoles">, role: string, demo: boolean): boolean {
+  return demo || canAgent(agent, "manage_market") || role === "admin";
 }
 
 export async function POST(request: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Sessão inválida." }, { status: 401 });
-  if (!allowed(session.agent.roleKey, session.agent.role, session.demo)) {
+  if (!allowed(session.agent, session.agent.role, session.demo)) {
     return NextResponse.json({ error: "Sem permissão para gerir o catálogo." }, { status: 403 });
   }
 
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Sessão inválida." }, { status: 401 });
-  if (!allowed(session.agent.roleKey, session.agent.role, session.demo)) {
+  if (!allowed(session.agent, session.agent.role, session.demo)) {
     return NextResponse.json({ error: "Sem permissão para gerir o catálogo." }, { status: 403 });
   }
 

@@ -1,6 +1,7 @@
 import type {Agent} from "./types";
 import {isNetworkFinanceAdmin} from "./finance-access";
-export function canReadAgencyFinance(agent:Pick<Agent,"id"|"agencyId"|"roleKey"|"role">,agencyId:string,brokerId?:string|null){return isNetworkFinanceAdmin(agent)||brokerId===agent.id||(agent.roleKey==="diretor"&&agent.agencyId===agencyId);}
+import {agentRoleKeys} from "./roles";
+export function canReadAgencyFinance(agent:Pick<Agent,"id"|"agencyId"|"roleKey"|"role"|"extraRoles">,agencyId:string,brokerId?:string|null){return isNetworkFinanceAdmin(agent)||brokerId===agent.id||(agentRoleKeys(agent).includes("diretor")&&agent.agencyId===agencyId);}
 export const dayInLisbon=(date:Date|string)=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Lisbon",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(date));
 export function agencyPeriod(from?:string,to?:string){const today=dayInLisbon(new Date());const result={from:from||`${today.slice(0,4)}-01-01`,to:to||today};for(const d of Object.values(result)){if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d)throw new Error("invalid_period");}if(result.from>result.to)throw new Error("invalid_period");return result;}
 export type AgencyPeriod=ReturnType<typeof agencyPeriod>;

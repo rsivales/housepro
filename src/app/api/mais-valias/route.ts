@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 
 import { createLead, getAgentPublicById } from "@/lib/db/repo";
-import { notifyGeneric, notifyLead } from "@/lib/notify";
+import { notifyGeneric } from "@/lib/notify";
 import { agentEmail } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
-  validateSubmission, runSimulation, buildLead, buildEmailReport, renderMvReportEmail, dedupeKey,
+  validateSubmission, runSimulation, buildLead, buildEmailReport, buildConsultantEmailReport, renderMvReportEmail, dedupeKey,
   type MvSubmission,
 } from "@/lib/tools/mais-valias-funnel";
 
@@ -38,6 +38,8 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "invalid_json" }, { status: 400 });
   }
+
+  if (!s || typeof s !== "object" || Array.isArray(s)) return NextResponse.json({error:"invalid_json"},{status:400});
 
   // Honeypot
   if ((s as unknown as { website?: string }).website) return NextResponse.json({ ok: true, id: "ignored" });
@@ -85,10 +87,13 @@ export async function POST(request: Request) {
   for (const [cacheKey, cached] of RECENT) if (now - cached.time >= DEDUPE_MS) RECENT.delete(cacheKey);
   RECENT.set(key, { time: now, id: lead.id, emailStatus, needsAnalysis: result.needsAnalysis });
 
-  // Notifica o consultor atribuído (best-effort).
+  // Complete report goes only to the assigned consultant and their agency,
+  // through the private email path. Never expose fiscal data in a webhook.
   try {
-    await notifyLead(lead, { agentName: owner?.name, agentEmail: owner ? agentEmail(owner) : undefined, channel: "Calculadora mais-valias" });
-  } catch { /* best-effort */ }
+    const consultantReport=buildConsultantEmailReport(s,result,lead.id);
+    await notifyGeneric({subject:consultantReport.subject,text:consultantReport.text,
+      html:renderMvReportEmail(consultantReport),agentId:lead.assignedAgentId||lead.ownerId,privateReport:true});
+  } catch { /* full report remains available in the private lead record */ }
 
   // Só estado — nunca valores.
   return NextResponse.json({ ok: true, id: lead.id, emailStatus, needsAnalysis: result.needsAnalysis });

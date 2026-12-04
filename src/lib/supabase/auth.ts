@@ -24,7 +24,7 @@ export interface Session {
 }
 
 function mapProfile(id: string, profile: {
-  name?: string | null; role?: string | null; role_key?: string | null; own_ami?: boolean | null;
+  name?: string | null; role?: string | null; role_key?: string | null; extra_roles?: string[] | null; own_ami?: boolean | null;
   agency?: string | null; agency_id?: string | null; whatsapp?: string | null; photo_url?: string | null; banner_url?: string | null; accent?: string | null;
   email?: string | null; code?: number | null; public_title?: string | null;
 } | null, fallbackName: string, fallbackEmail?: string): Agent {
@@ -33,6 +33,7 @@ function mapProfile(id: string, profile: {
     name: profile?.name ?? fallbackName,
     role: profile?.role ?? "agente",
     roleKey: (profile?.role_key as Agent["roleKey"]) ?? undefined,
+    extraRoles: (profile?.extra_roles as Agent["extraRoles"]) ?? undefined,
     ownAMI: profile?.own_ami ?? undefined,
     agency: profile?.agency ?? "",
     agencyId: profile?.agency_id ?? "",
@@ -79,7 +80,7 @@ export async function getSession(): Promise<Session | null> {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("name, role, role_key, own_ami, agency, agency_id, whatsapp, photo_url, banner_url, accent, email, code, public_title, active")
+    .select("name, role, role_key, extra_roles, own_ami, agency, agency_id, whatsapp, photo_url, banner_url, accent, email, code, public_title, active")
     .eq("id", user.id)
     .single();
 
@@ -99,7 +100,7 @@ export async function getSession(): Promise<Session | null> {
       if (viewAsId && viewAsId !== user.id) {
         const { data: viewProfile } = await supabase
           .from("profiles")
-          .select("name, role, role_key, own_ami, agency, agency_id, whatsapp, photo_url, banner_url, accent, email, code, public_title")
+          .select("name, role, role_key, extra_roles, own_ami, agency, agency_id, whatsapp, photo_url, banner_url, accent, email, code, public_title")
           .eq("id", viewAsId)
           .maybeSingle();
         if (viewProfile) {

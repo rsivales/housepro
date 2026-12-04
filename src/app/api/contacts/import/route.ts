@@ -60,6 +60,7 @@ export async function POST(request: Request) {
     const zone = row.zone || property?.municipality;
     const profileInput: Partial<BuyerProfile> = { ...row.buyerProfile };
     if (property?.typology && !profileInput.typologies) profileInput.typologies = [property.typology];
+    if (property?.price && property.price > 0 && !profileInput.budgetMax) profileInput.budgetMax = property.price;
     let buyerProfile: BuyerProfile | undefined;
     if (Object.keys(profileInput).length > 0) {
       try { buyerProfile = validateBuyerProfile(profileInput); } catch { /* qualificação inválida: ignora, cria o contacto na mesma */ }
@@ -114,6 +115,25 @@ export async function POST(request: Request) {
           actor_name: session.agent.name,
           property_ref: property.reference,
         });
+        // Etiqueta visível na lista/ficha do contacto — nunca substitui uma
+        // associação já existente (ex.: reimportação do mesmo ficheiro).
+        const { data: updatedOrigin } = await admin
+          .from("contacts")
+          .update({ origin_property_id: property.id, origin_property_ref: property.reference })
+          .eq("id", contactId)
+          .is("origin_property_id", null)
+          .select("*")
+          .maybeSingle();
+        if (updatedOrigin) {
+          const mapped = mapContact(updatedOrigin);
+          const createdIdx = created.findIndex((c) => c.id === contactId);
+          if (createdIdx >= 0) created[createdIdx] = mapped;
+          else {
+            const enrichedIdx = enriched.findIndex((c) => c.id === contactId);
+            if (enrichedIdx >= 0) enriched[enrichedIdx] = mapped;
+            else enriched.push(mapped);
+          }
+        }
       }
     } catch {
       failed++;

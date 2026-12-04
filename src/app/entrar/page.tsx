@@ -47,7 +47,6 @@ export default function EntrarPage() {
   const [showPassword, setShowPassword] = React.useState(false);
   const [remember, setRemember] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [sent, setSent] = React.useState(false);
   const [resetSent, setResetSent] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [padrinho, setPadrinho] = React.useState("");
@@ -119,33 +118,6 @@ export default function EntrarPage() {
     } finally {
       setLoading(false);
     }
-  }
-
-  async function sendMagicLink() {
-    setError(null);
-    if (!configured) {
-      setError("Autenticação ainda não ligada — use o modo demo em baixo.");
-      return;
-    }
-    if (!email.trim()) {
-      setError("Escreva primeiro o seu email, para enviarmos o link de acesso.");
-      return;
-    }
-    setLoading(true);
-    try {
-      // Via servidor (gera o link e envia pelo Resend com o design da
-      // marca, só quando existe perfil de staff para o email) em vez de
-      // supabase.auth.signInWithOtp, que faz o Supabase enviar o próprio
-      // email e, sem perfil, podia cair na área de cliente.
-      const response = await fetch("/api/auth/link-acesso", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      if (response.ok) setSent(true);
-      else setError("Não foi possível enviar o link de acesso. Tente novamente dentro de instantes.");
-    } catch (err) { setError(readError(err)); }
-    finally { setLoading(false); }
   }
 
   async function sendPasswordReset() {
@@ -300,11 +272,6 @@ export default function EntrarPage() {
             </div>
 
             {error && <p className="text-sm text-destructive">{error}</p>}
-            {sent && (
-              <p className="text-sm text-primary">
-                Enviámos um link de acesso para o seu email.
-              </p>
-            )}
             {resetSent && (
               <p className="text-sm text-primary">
                 Enviámos um link para definir uma nova palavra-passe.
@@ -313,22 +280,6 @@ export default function EntrarPage() {
 
             <Button type="submit" variant="destructive" className="w-full" disabled={loading}>
               Entrar <ArrowRight className="size-4" />
-            </Button>
-
-            <div className="flex items-center gap-3 py-1">
-              <div className="h-px flex-1 bg-border" />
-              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">ou</span>
-              <div className="h-px flex-1 bg-border" />
-            </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              onClick={sendMagicLink}
-              disabled={loading}
-            >
-              <Mail className="size-4" /> Receber link por email
             </Button>
 
             <div className="flex items-center justify-between pt-1 text-sm">

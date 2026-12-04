@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, KeyRound, Loader2 } from "lucide-react";
 import type { EmailOtpType } from "@supabase/supabase-js";
@@ -10,7 +10,14 @@ import { safeAuthNext } from "@/lib/auth/navigation";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 
-type Status = "idle" | "verifying" | "error";
+type Status = "loading" | "ready" | "verifying" | "error";
+
+type Params = {
+  tokenHash: string;
+  type: string;
+  next: string;
+  backHref: string;
+};
 
 /**
  * Página intermédia dos links de email gerados no servidor (recuperação de
@@ -24,17 +31,30 @@ type Status = "idle" | "verifying" | "error";
  * Isto evita que scanners de segurança de email (Gmail, Outlook Safe
  * Links, etc.), que pré-visitam os links antes de o destinatário os abrir,
  * gastem o token de uso único e façam o link parecer expirado em segundos.
+ *
+ * Os parâmetros são lidos em useEffect (não no corpo do render) — ler
+ * window.location diretamente durante a renderização deixava o botão
+ * preso em "disabled" mesmo com os parâmetros corretos na URL.
  */
 export default function ConfirmarAcessoPage() {
-  const [status, setStatus] = useState<Status>("idle");
-  const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
-  const tokenHash = params?.get("token_hash") ?? "";
-  const type = params?.get("type") ?? "";
-  const next = safeAuthNext(params?.get("next") ?? null);
-  const backHref = next.startsWith("/cliente") ? "/cliente/entrar" : "/entrar";
+  const started = useRef(false);
+  const [status, setStatus] = useState<Status>("loading");
+  const [params, setParams] = useState<Params | null>(null);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const search = new URLSearchParams(window.location.search);
+    const tokenHash = search.get("token_hash") ?? "";
+    const type = search.get("type") ?? "";
+    const next = safeAuthNext(search.get("next"));
+    const backHref = next.startsWith("/cliente") ? "/cliente/entrar" : "/entrar";
+    setParams({ tokenHash, type, next, backHref });
+    setStatus(tokenHash && type ? "ready" : "error");
+  }, []);
 
   async function confirmar() {
-    if (!tokenHash || !type) {
+    if (!params?.tokenHash || !params.type) {
       setStatus("error");
       return;
     }
@@ -42,15 +62,17 @@ export default function ConfirmarAcessoPage() {
     try {
       const supabase = createClient({ detectSessionInUrl: false });
       const { error } = await supabase.auth.verifyOtp({
-        type: type as EmailOtpType,
-        token_hash: tokenHash,
+        type: params.type as EmailOtpType,
+        token_hash: params.tokenHash,
       });
       if (error) throw error;
-      window.location.replace(next);
+      window.location.replace(params.next);
     } catch {
       setStatus("error");
     }
   }
+
+  const backHref = params?.backHref ?? "/entrar";
 
   return (
     <main className="hp min-h-dvh bg-background px-6 py-24 text-foreground">
@@ -79,7 +101,7 @@ export default function ConfirmarAcessoPage() {
               type="button"
               variant="destructive"
               className="mt-6 w-full"
-              disabled={status === "verifying" || !tokenHash || !type}
+              disabled={status !== "ready"}
               onClick={confirmar}
             >
               {status === "verifying" ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />}

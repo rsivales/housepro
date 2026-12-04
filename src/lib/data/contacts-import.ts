@@ -55,7 +55,7 @@ function normalizeWords(s: string): string {
   return stripAccents(s.toLowerCase()).replace(/[_?-]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-type QualKind = "timeframe_sell" | "timeframe_buy" | "has_home_to_sell" | "depends_on_sale" | "financing" | "property_type";
+type QualKind = "timeframe_sell" | "timeframe_buy" | "has_home_to_sell" | "depends_on_sale" | "financing" | "property_type" | "location";
 
 /** Formulários de leads (Meta Ads e afins) trazem sempre perguntas de
  *  qualificação com texto próprio de cada campanha — em vez de exigir um
@@ -67,8 +67,16 @@ function classifyQualHeader(normalized: string): QualKind | undefined {
   if (normalized.includes("casa") && normalized.includes("vender")) return "has_home_to_sell";
   if (normalized.includes("credito") || normalized.includes("financiamento")) return "financing";
   if (normalized.includes("tipo") && normalized.includes("imovel")) return "property_type";
+  if (normalized.includes("onde") || normalized.includes("localiza")) return "location";
   return undefined;
 }
+
+/** Colunas técnicas do Meta Ads (IDs internos, plataforma…) sem interesse
+ *  nenhum para o consultor — tudo o resto que sobrar vai para as notas, para
+ *  nunca se perder informação de nenhum formulário, seja qual for a pergunta. */
+const TECHNICAL_HEADERS = new Set([
+  "id", "ad_id", "adset_id", "campaign_id", "form_id", "is_organic", "platform", "priority",
+]);
 
 /** Extrai uma estimativa em meses de respostas como "até 3 meses", "dentro de
  *  3 a 6 meses", "mais de 6 meses" — nunca falha, só devolve undefined se não
@@ -135,13 +143,17 @@ export function parseContactsCsv(rawText: string): { rows: ImportRow[]; errors: 
   const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length === 0) return { rows: [], errors: ["Ficheiro vazio."] };
 
-  const headerCells = splitLine(lines[0], sep).map((h) => stripAccents(h.toLowerCase().trim()));
+  const rawHeaders = splitLine(lines[0], sep);
+  const headerCells = rawHeaders.map((h) => stripAccents(h.toLowerCase().trim()));
   const columns = headerCells.map((h) => HEADER_ALIASES[h]);
   if (!columns.includes("name")) return { rows: [], errors: ["O ficheiro precisa de uma coluna \"nome\" (ou \"name\")."] };
   // Colunas que não batem com nenhum alias exato — tentar reconhecer como
   // pergunta de qualificação (timing, financiamento, casa para vender, etc.),
   // comuns em exportações de formulários de leads (Meta Ads e afins).
   const qualColumns = headerCells.map((h, idx) => (columns[idx] ? undefined : classifyQualHeader(normalizeWords(h))));
+  // Tudo o resto (perguntas de campanha que não batem com nenhum padrão
+  // conhecido) ainda vai para as notas do contacto — nunca descartado.
+  const otherColumns = headerCells.map((h, idx) => (columns[idx] || qualColumns[idx] || TECHNICAL_HEADERS.has(h) ? undefined : rawHeaders[idx].trim()));
 
   const rows: ImportRow[] = [];
   const errors: string[] = [];
@@ -197,7 +209,17 @@ export function parseContactsCsv(rawText: string): { rows: ImportRow[]; errors: 
         case "property_type":
           notes.push(`Tipo de imóvel: ${value}`);
           break;
+        case "location":
+          row.zone ??= value;
+          notes.push(`Localização: ${value}`);
+          break;
       }
+    });
+    otherColumns.forEach((label, idx) => {
+      if (!label) return;
+      const value = (cells[idx] ?? "").trim();
+      if (!value) return;
+      notes.push(`${label}: ${value}`);
     });
     if (notes.length > 0) { row.buyerProfile ??= {}; row.buyerProfile.needs = notes.join("\n"); }
     if (!row.name) {

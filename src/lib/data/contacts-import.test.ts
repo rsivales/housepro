@@ -82,4 +82,20 @@ describe("parseContactsCsv", () => {
     const { rows } = parseContactsCsv(csv);
     expect(rows[0].buyerProfile?.needs).toContain("moradia");
   });
+
+  it("recognizes a free-text location question as the zone", () => {
+    const csv = "nome_completo\tonde_fica_o_seu_imóvel?\nAntónio\tconceição";
+    const { rows } = parseContactsCsv(csv);
+    expect(rows[0].zone).toBe("conceição");
+  });
+
+  it("keeps every other campaign column as a note instead of dropping it, but skips technical Meta IDs", () => {
+    const csv = "id\tad_id\tad_name\tcampaign_name\tlead_status\tnome_completo\nl:123\tag:456\tCampanha X\tLeads Faro\tcomplete\tAntónio";
+    const { rows } = parseContactsCsv(csv);
+    expect(rows[0].buyerProfile?.needs).toContain("ad_name: Campanha X");
+    expect(rows[0].buyerProfile?.needs).toContain("campaign_name: Leads Faro");
+    expect(rows[0].buyerProfile?.needs).toContain("lead_status: complete");
+    expect(rows[0].buyerProfile?.needs).not.toContain("ag:456");
+    expect(rows[0].buyerProfile?.needs).not.toContain("l:123");
+  });
 });

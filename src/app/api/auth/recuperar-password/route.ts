@@ -9,8 +9,16 @@ import { emailDeliveryCredentials } from "@/lib/email-delivery";
  * "Esqueci a palavra-passe" em /entrar). Em vez de `resetPasswordForEmail`
  * (que faz o Supabase enviar o próprio email, com o template e branding
  * genéricos dele), geramos o link no servidor com `generateLink` e enviamos
- * nós o email via Resend, com o design da marca — o link em si continua a
- * ser validado pelo Supabase, só o envio deixa de depender do email dele.
+ * nós o email via Resend, com o design da marca.
+ *
+ * O email NÃO usa o `action_link` do Supabase diretamente — esse link
+ * confirma o token de uso único só por ser carregado (um simples GET), o
+ * que scanners de segurança de email (Gmail, Outlook Safe Links, etc.)
+ * disparam sozinhos antes do destinatário clicar, consumindo o token e
+ * fazendo o link parecer "expirado" em segundos. Em vez disso, o email
+ * aponta para /auth/confirmar (token_hash+type em query), que só confirma
+ * depois de um clique explícito em "Continuar" — um GET a essa página não
+ * consome nada.
  *
  * Responde sempre {ok:true}, exista ou não a conta, para não revelar emails
  * registados a quem testa o formulário.
@@ -35,12 +43,13 @@ export async function POST(request: Request) {
     options: { redirectTo: `${origin}/auth/callback?next=/entrar/nova-password` },
   });
 
-  const link = data?.properties?.action_link;
-  if (error || !link) {
+  const tokenHash = data?.properties?.hashed_token;
+  if (error || !tokenHash) {
     // Inclui "email não encontrado" — resposta genérica de qualquer forma.
     console.error("recuperar-password: generateLink falhou", error?.message);
     return GENERIC_OK;
   }
+  const link = `${origin}/auth/confirmar?token_hash=${encodeURIComponent(tokenHash)}&type=recovery&next=${encodeURIComponent("/entrar/nova-password")}`;
 
   const delivery = await emailDeliveryCredentials();
   if (!delivery.enabled || !delivery.apiKey || !delivery.sender) {

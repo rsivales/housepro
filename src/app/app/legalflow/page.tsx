@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { getSession } from "@/lib/supabase/auth";
 import { formatEuro } from "@/lib/format";
 import { demoProcesses, STATUS_LABEL } from "@/lib/data/legalflow";
+import { listLegalProcesses } from "@/lib/db/legal-flow";
 
 export const metadata: Metadata = { title: "LegalFlow — gestão jurídica" };
 
@@ -17,6 +18,7 @@ export default async function LegalFlowPage() {
   if (!session) redirect("/entrar");
   const role = session.agent.roleKey ?? "agente";
 
+  const realProcesses = await listLegalProcesses();
   const procs = demoProcesses;
   const ativos = procs.filter((p) => p.status !== "concluido").length;
   const pendentes = procs.reduce((s, p) => s + p.checklist.filter((c) => !c.done).length, 0);
@@ -65,8 +67,35 @@ export default async function LegalFlowPage() {
           <Kpi icon={TrendingUp} value={formatEuro(pipeline)} label="Pipeline estimado" />
         </div>
 
+        {realProcesses.length > 0 && (
+          <div className="mt-8">
+            <h2 className="font-display text-xl">Processos reais</h2>
+            <p className="text-sm text-muted-foreground">Criados automaticamente quando um negócio entra em CPCV.</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {realProcesses.map((p) => (
+                <Link key={p.id} href={`/app/legalflow/processos/${p.id}`} className="block rounded-2xl border bg-card p-4 shadow-sm transition-colors hover:bg-secondary/40">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs text-muted-foreground">{p.ref}</span>
+                    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium", STATUS_LABEL[p.status].badge)}>
+                      {STATUS_LABEL[p.status].label}
+                    </span>
+                  </div>
+                  <p className="mt-1 font-medium">{p.title || "Imóvel sem título"}</p>
+                  <p className="text-xs text-muted-foreground">{p.address}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {p.parties.length > 0 ? p.parties.map((party) => party.name).join(" · ") : "Ainda sem participantes"}
+                  </p>
+                  {!p.parties.some((party) => party.role === "advogado") && (
+                    <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">Sem advogado associado</p>
+                  )}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="mt-8 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-          {/* Processos em destaque */}
+          {/* Processos em destaque (protótipo) */}
           <div>
             <h2 className="font-display text-xl">Processos em destaque</h2>
             <div className="mt-3 space-y-3">

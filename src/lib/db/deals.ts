@@ -506,6 +506,10 @@ export async function advanceDeal(
     const { celebrateEscritura } = await import("@/lib/institutional/escritura-celebration");
     void celebrateEscritura(dealId).catch(() => { /* best-effort, nunca falha o avanço de fase */ });
   }
+  if (toStage === "cpcv" && !["cpcv", "escritura", "concluido"].includes(String(deal.stage))) {
+    const { ensureLegalProcessForDeal } = await import("@/lib/db/legal-flow");
+    void ensureLegalProcessForDeal(dealId).catch(() => { /* best-effort, nunca falha o avanço de fase */ });
+  }
   return { ok: true, propertyStatus, ...(warning ? { warning } : {}) };
 }
 

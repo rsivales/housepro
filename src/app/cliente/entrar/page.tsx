@@ -65,13 +65,16 @@ export default function ClienteEntrarPage() {
     }
     setLoading(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.signInWithOtp({
-        email,
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=/cliente/favoritos` },
+      // Via servidor (gera o link e envia pelo Resend com o design da
+      // marca) em vez de supabase.auth.signInWithOtp, que fazia o
+      // Supabase enviar o próprio email — em inglês e com o branding dele.
+      const response = await fetch("/api/auth/link-acesso-cliente", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email }),
       });
-      if (error) setError(error.message || "Não foi possível enviar o link.");
-      else setSent(true);
+      if (response.ok) setSent(true);
+      else setError("Não foi possível enviar o link. Tente novamente.");
     } catch {
       setError("Não foi possível enviar o link. Tente novamente.");
     } finally {

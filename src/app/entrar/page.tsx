@@ -153,12 +153,16 @@ export default function EntrarPage() {
     }
     setLoading(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/callback?next=/entrar/nova-password`,
+      // Via servidor (gera o link e envia pelo Resend com o design da marca)
+      // em vez de supabase.auth.resetPasswordForEmail, que faz o Supabase
+      // enviar o próprio email com o template/branding genéricos dele.
+      const response = await fetch("/api/auth/recuperar-password", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email }),
       });
-      if (error) setError(readError(error));
-      else setResetSent(true);
+      if (response.ok) setResetSent(true);
+      else setError("Não foi possível enviar o link de recuperação. Tente novamente dentro de instantes.");
     } catch (err) { setError(readError(err)); }
     finally { setLoading(false); }
   }
